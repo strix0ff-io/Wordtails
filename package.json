@@ -1,0 +1,36 @@
+{
+  "name": "wordtails",
+  "private": true,
+  "version": "1.0.0",
+  "license": "MPL-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "node scripts/requirements.js packages && vite build",
+    "typecheck": "node scripts/requirements.js packages && tsc --noEmit",
+    "test": "node scripts/requirements.js packages && node --import ./tests/offline.ts --test tests/*.test.ts",
+    "dev:server": "node scripts/requirements.js dev && node server/dev.ts",
+    "data": "node scripts/requirements.js data && node --disable-warning=ExperimentalWarning --max-old-space-size=3000 scripts/fetch-data.ts",
+    "voices": "node scripts/requirements.js voices && node --disable-warning=ExperimentalWarning scripts/fetch-voices.ts",
+    "start": "node scripts/requirements.js start && node scripts/ctl.ts start",
+    "stop": "node scripts/requirements.js node && node scripts/ctl.ts stop",
+    "status": "node scripts/requirements.js node && node scripts/ctl.ts status",
+    "restart": "node scripts/requirements.js start && node scripts/ctl.ts restart"
+  },
+  "dependencies": {
+    "@fontsource-variable/nunito": "^5.3.1",
+    "@preact/signals": "^2.12.0",
+    "preact": "^11.3.0",
+    "ts-fsrs": "^6.0.1"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "@types/node": "^26.6.12",
+    "nspell": "^2.1.5",
+    "puppeteer-core": "^26.3.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4"
+  }
+}

@@ -1,0 +1,6 @@
+# The same line endings on every system: texts, test data and the page are read as they are.
+* text=auto eol=lf
+*.jpg binary
+*.png binary
+*.woff2 binary
+*.webp binary

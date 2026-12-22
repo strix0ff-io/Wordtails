@@ -1,0 +1,243 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+import { formOnly, pluralizer } from '../../i18n/plural.ts'
+import type { Dict } from '../../i18n/types.ts'
+import { asPair, asSentence } from '../../text.ts'
+
+// Terms: course = curso, unit = unidad, path = camino, lesson = lección, review = repaso,
+// sprint = contrarreloj, unit finale = gran final, chest = cofre, exercise = ejercicio,
+// streak = racha, streak freeze = protector de racha, daily goal = meta diaria, quest = reto,
+// award = logro, reward = recompensa, stall = puesto, wardrobe = vestuario, buttons = botones
+// (of clothes; bot messages say "toca una opción" instead of "botón"), the bag = la bolsa.
+// Strength: Nueva, Conocida, En proceso, Afianzada, Sólida, De memoria ("Afianzada" is quoted in ach.learned).
+// Neutral Spanish for Spain and Latin America: tú, never vosotros; nothing shows the user's gender.
+const p = pluralizer('es')
+const form = formOnly('es')
+/** "1 palabra", "5 palabras", "1.000.000 de palabras". */
+const many = (n: number, one: string, other = one + 's') => p(n, { one, other, many: `de ${other}` })
+const days = (n: number) => many(n, 'día')
+const words = (n: number) => many(n, 'palabra')
+const buttons = (n: number) => many(n, 'botón', 'botones')
+const lessons = (n: number) => many(n, 'lección', 'lecciones')
+/** The verb in front of a number. */
+const verb = (n: number, one: string, other: string) => (n === 1 ? one : other)
+const pair = (a: string, b: string) => asPair(a, b)
+const says = (w: string, tr: string) => asSentence(pair(w, tr))
+
+export const ui: Dict = {
+  appName: 'Wordtails',
+  langName: 'Español',
+  names: { dog: 'Buñuelo', cat: 'Tinta', fox: 'Fira', hedgehog: 'Susurro' },
+  roles: { dog: 'cartero, reparte las palabras', cat: 'correctora, caza errores', fox: 'dueña del puesto', hedgehog: 'técnico de sonido, habla bajito' },
+  days, words, buttons, pair,
+  percent: (n) => `${n}\u00A0%`,
+  common: {
+    next: 'Siguiente', back: 'Atrás', save: 'Guardar', cancel: 'Cancelar', delete: 'Eliminar', close: 'Cerrar', done: 'Hecho',
+    retry: 'Intentar de nuevo', add: 'Añadir', ok: 'Entendido', loading: 'Un segundo…', play: 'Escuchar',
+  },
+  tabs: { path: 'Camino', words: 'Palabras', quests: 'Retos', shop: 'Puesto', me: 'Perfil' },
+  errors: {
+    offlineTitle: 'Sin conexión', server: 'Algo falló. Inténtalo de nuevo.', expiredTitle: 'Es hora de reabrir la app',
+    expired: 'La app lleva mucho tiempo abierta. Ciérrala y ábrela otra vez desde el chat con el bot.',
+    outsideTitle: 'Ábreme en Telegram', outside: 'Wordtails vive dentro de Telegram. Ábrelo con el botón de menú del chat con el bot.',
+    slow: '¡Demasiado rápido! Espera un minuto e inténtalo de nuevo.', gone: 'Esto ya no está aquí. Parece que se eliminó en otro dispositivo.',
+    tooMany: 'Tu lista ya tiene 5000 palabras y no caben más. Elimina las que sabes desde hace tiempo.', noBot: 'Primero abre el chat con el bot y toca «Iniciar».', hasFriend: 'Ya compartes una racha. Sal de ella primero.',
+    langFailed: 'Ese idioma no se cargó. Revisa la conexión y elígelo otra vez.',
+    pending: 'La lección está guardada en el teléfono. Se enviará cuando vuelva la conexión.',
+  },
+  export: { word: 'palabra', translation: 'traducción', example: 'ejemplo', level: 'nivel', next: 'próximo repaso' },
+  onboarding: {
+    hello: 'Aprende las palabras que de verdad necesitas', helloSub: 'De películas, libros y conversaciones. Te ayudamos a no olvidarlas.',
+    begin: 'Empezar', language: '¿Qué idioma quieres aprender?', languageSub: 'Después podrás añadir otros',
+    search: 'Buscar idioma', goal: '¿Cuánto quieres practicar al día?', goalSub: 'La meta se cambia fácilmente en los ajustes',
+    themesTitle: '¿De dónde salen tus palabras?', themes: { film: 'De una película', trip: 'De un viaje', work: 'Del trabajo', book: 'De un libro', own: 'Escribo las mías' }, themeHint: 'Marca las que necesites; las demás no entrarán en la lista', pickAll: 'Todas', addPicked: (n) => `Añadir ${words(n)}`,
+    trialDone: '¡Cinco palabras en un minuto!', trialText: 'Así funciona todo aquí. Ahora, tus propias palabras: las que encontraste ayer y ya se te perdieron.', trialGo: 'Añadir mis palabras',
+    few: (n) => `Con ${words(n)} más, la lección será más divertida`, goalAfter: 'Primera lección superada. ¿Cuánto quieres practicar al día?',
+    goalNames: { 10: 'Con calma', 20: 'Con ritmo', 30: 'En serio', 50: 'A toda máquina' },
+    goalHint: (xp) => `${xp} XP, ${xp <= 10 ? 'una lección' : xp <= 20 ? 'una o dos lecciones' : xp <= 30 ? 'dos lecciones' : 'tres o cuatro lecciones'}`,
+    first: 'Añade tus primeras palabras', firstSub: 'Con tres ya hay lección',
+    starter: '¿No se te ocurre ninguna? Prueba con estas cinco',
+    startLesson: 'A la primera lección', later: 'Omitir por ahora',
+    meet: 'Tu equipo',
+  },
+  course: {
+    title: 'Mis cursos', add: 'Nuevo curso', words, due: (n) => `${n} por repasar`,
+    base: 'Traducciones en', baseTitle: '¿A qué idioma traducimos las palabras?', remove: 'Eliminar curso', removeTitle: (l) => `¿Eliminar el curso de ${l.toLowerCase()}?`,
+    removeText: (n) => `Contiene ${words(n)} y todo tu progreso. Durante un mes podrás recuperarlo desde aquí; después desaparecerá para siempre.`,
+    noAudio: 'No hay una voz gratuita para este idioma, así que las lecciones no tendrán ejercicios de escucha.',
+    have: 'Ya lo estás aprendiendo', deleted: 'Eliminados', restore: 'Recuperar', daysLeft: (n) => `desaparece en ${days(n)}`, restored: 'Curso recuperado',
+  },
+  path: {
+    unit: (n) => `Unidad ${n}`, unitEmpty: 'Aquí aparecerán las palabras de tus lecciones', start: 'Empezar', open: 'Abrir',
+    nodes: { learn: 'Lección', review: 'Repaso', sprint: 'Contrarreloj', checkpoint: 'Gran final', chest: 'Cofre' },
+    about: {
+      learn: 'Palabras nuevas y las que toca repasar', review: 'Solo palabras conocidas, primero las más débiles',
+      sprint: 'Palabras a toda velocidad, contra el reloj', checkpoint: 'Las palabras de la unidad, sin pistas',
+      chest: 'Un regalo por llegar hasta aquí',
+    },
+    locked: 'Primero completa los pasos anteriores', passed: 'Completado. Puedes repetirlo, sin recompensas del camino.',
+    dueTitle: (n) => many(n, 'palabra por repasar', 'palabras por repasar'),
+    dueNone: 'Todo al día', practise: 'Repasar', next: 'Siguiente en el camino',
+    noWordsTitle: 'Este curso está vacío', noWords: 'Añade palabras', chestGot: (n) => `+${buttons(n)}`,
+    consolidation: 'Para afianzar', grown: 'Más firmes', rename: 'Poner nombre a la unidad', renameHint: 'Por ejemplo: Serie, Vacaciones', renameIdeas: ['Serie', 'Vacaciones', 'Trabajo', 'Libro'],
+    again: 'Repasar palabras', go: 'Continuar', resume: (n, m) => `Ejercicio ${n} de ${m}`,
+    resumeTitle: 'Tu lección te espera', resumeText: (n, m) => `Lo dejaste en el ejercicio ${n} de ${m}. ¡Lo más difícil, empezar, ya está hecho!`, resumeGo: (n) => `Seguir desde el ${n}`, resumeDrop: 'Abandonar esta lección', settled: 'Se contaron las respuestas de la lección sin terminar', showDone: (n) => `Completadas: ${many(n, 'unidad', 'unidades')}`,
+  },
+  list: {
+    title: 'Palabras', search: 'Buscar', count: words, add: 'Añadir palabras', one: 'Una palabra', list: 'Una lista',
+    term: (l) => `Palabra en ${l.toLowerCase()}`, translation: 'Traducción', translationHint: 'Varias, separadas por comas',
+    example: 'Ejemplo', exampleOpt: 'Frase de ejemplo, si quieres', suggest: 'Sugerencias', suggesting: 'Buscando la traducción…',
+    noSuggest: 'Sin sugerencias: escribe tu propia traducción', unsure: 'Solo una fuente propone esta traducción. Mejor compruébala.', loadFailed: 'La traducción no se cargó.',
+    ownWord: (w, l) => `«${w}» está en tu idioma. En ${l.toLowerCase()} se dice:`, ownNone: (w) => `«${w}» está en tu idioma. Escribe aquí la palabra que quieres aprender, y esta como traducción.`, saveNext: 'Añadir y seguir', added: (n) => `Añadidas: ${n}`,
+    listHint: 'Una por línea:\npalabra - traducción, otra traducción', listPlaceholder: (a, b) => `${a}\n${b}`,
+    parsed: (n) => `${verb(n, 'Reconocida', 'Reconocidas')}: ${words(n)}`, noTr: 'la traducción la buscamos nosotros', addN: (n) => `Añadir ${words(n)}`,
+    didYouMean: '¿Quisiste decir', withArticle: 'Con artículo:', known: (w, tr) => `Ya está en el curso: ${w}, ${tr}. ¿Añadir otro significado?`, addMeaning: 'Añadir significado',
+    phrases: 'Elige una frase y será el ejemplo', phrasesBy: 'Frases: Tatoeba, CC BY 2.0', phraseBy: (who) => `Frase: Tatoeba${who ? `, ${who}` : ''}`, reading: 'Cómo se lee', readingHint: 'Opcional', showReading: '¿Cómo se lee?',
+    soon: (w) => `${w}: saldrá en la próxima lección`, soonMany: (n) => `Añadidas: ${n}. ${verb(n, 'Saldrá', 'Las primeras saldrán')} en la próxima lección`, doubt: 'Revisa las líneas resaltadas', fix: 'Corregir', exampleTr: 'Traducción del ejemplo', learnNext: 'Incluir en la próxima lección', learnNextOn: 'Saldrá en la próxima lección',
+    failed: (n) => `Sin traducción: ${n}. Escríbela y podrás añadir la lista.`,
+    merged: (n) => `Ya en la lista, con las traducciones combinadas: ${words(n)}`,
+    alts: 'También se acepta', altsHint: 'Otras respuestas correctas, separadas por comas', edit: 'Editar palabra', deleteTitle: '¿Eliminar la palabra?', deleteText: (w) => `Desaparecerán «${w}» y su progreso.`,
+    needTerm: 'Escribe una palabra', needTr: 'Hace falta al menos una traducción', exists: 'Esa palabra ya está en el curso',
+    undo: 'Deshacer', undone: (n) => `${verb(n, 'Se eliminó', 'Se eliminaron')} ${words(n)}`, select: 'Seleccionar', selected: (n) => `Seleccionadas: ${n}`, selectAll: 'Todas', deleteMany: (n) => `¿Eliminar ${words(n)}?`, deleteManyText: 'Su progreso desaparecerá y no se podrá recuperar.', share: 'Compartir', shareMessage: (n, l) => `Comparto mis palabras de Wordtails: ${words(n)} en ${l.toLowerCase()}. ${verb(n, 'Se añade', 'Se añaden')} con un toque.`,
+    anyLevel: 'Todas', history: 'Historial', asked: (n, r) => `Preguntada ${many(n, 'vez', 'veces')}, aciertos: ${r}`, lapses: (n) => n ? `Olvidada ${many(n, 'vez', 'veces')}` : 'Nunca se te ha olvidado', mistakes: 'En su lugar respondiste', addedOn: (d) => `En la lista desde el ${d}`,
+    sort: { recent: 'Nuevas', weak: 'Débiles', az: 'A–Z' },
+    strength: ['Nueva', 'Conocida', 'En proceso', 'Afianzada', 'Sólida', 'De memoria'],
+    note: 'Pista para la memoria', snooze: 'Posponer un mes', wake: 'Devolver a las lecciones', asleep: (n) => `descansa ${days(n)} más`,
+    dueNow: 'por repasar', dueIn: (n) => `repaso en ${days(n)}`, dueTomorrow: 'repaso mañana', unseen: 'aún no ha salido en una lección',
+    reviews: (n) => many(n, 'repaso'),
+    emptyTitle: 'Todavía no hay palabras', showMore: 'Mostrar más',
+  },
+  lesson: {
+    prompts: {
+      intro: 'Palabra nueva', chooseTr: '¿Qué significa?', chooseTerm: '¿Cómo se dice?', trueFalse: '¿Es correcta la traducción?',
+      match: 'Encuentra las parejas', tiles: 'Forma la palabra', typeTerm: 'Escribe en el idioma que aprendes', typeTr: 'Escribe la traducción',
+      fix: 'Encuentra el error y corrígelo', listenChoose: '¿Qué oyes?', listenType: 'Escribe lo que oyes', gap: 'Completa la frase con la palabra', speed: 'Antes de que suene la campana',
+    },
+    tilesPhrase: 'Forma la frase', useKeyboard: 'Con el teclado', useLetters: 'Con letras', useWords: 'Con palabras', typeIn: (l) => `Escribe en ${l.toLowerCase()}`,
+    check: 'Comprobar', goOn: 'Continuar', gotIt: 'La recordaré', yes: 'Correcta', no: 'Incorrecta', placeholder: 'Tu respuesta',
+    right: '¡Correcto!', rightShort: ['¡Muy bien!', '¡Eso es!', '¡Así se hace!', '¡Exacto!', '¡Genial!'], wrong: 'Esta vez no', answer: 'Respuesta correcta:', means: 'Significado:',
+    typo: 'Hay un pequeño error. Se escribe así:', accent: 'Fíjate en los acentos:', article: 'No olvides el artículo:', wrongArticle: 'La palabra es correcta, el artículo es otro:',
+    otherWord: 'Esa es otra palabra de tu lista. La correcta:', dontKnow: 'No me acuerdo', cantListen: 'Ahora no puedo escuchar',
+    cantListenNote: 'En esta lección no habrá más ejercicios de escucha', retryNote: 'Repasemos los errores', combo: (n) => `¡${n} ${verb(n, 'seguida', 'seguidas')}!`,
+    knowIt: 'Ya la sé', again: 'Otra vez, desde otro ángulo', remember: 'Vamos a recordarla', yourNote: 'Tu pista:',
+    fixTap: 'Toca la palabra con el error', fixWrite: '¿Cuál es la correcta?', sure: '¡Apuesto!', unsure: 'Creo que sí', house: (n, m) => `Casa ${n} de ${m}`, onAir: 'En el aire', pot: 'Botones ganados',
+    scenario: { route: 'Ruta de reparto', edit: 'Corrección con Tinta', haggle: 'Regateo con Fira', radio: 'La radio de Susurro' },
+    quitTitle: '¿Salir de la lección?', stay: 'Quedarme', quit: 'Salir', speedStart: '¡Vamos!', speedInfo: (n, s) => `${words(n)}, ${many(s, 'segundo')}`,
+    speedResult: (a, b) => `Aciertos: ${a} de ${b}`, timeUp: 'Se acabó el tiempo', keys: 'Letras', space: 'espacio', erase: 'Borrar', noAudioNow: 'El audio no se cargó',
+    usage: 'Correcto. La forma completa:', form: 'La palabra es correcta. En tu lista está así:', realWord: 'Esa es otra palabra. La correcta:',
+    appeal: 'Mi respuesta también es correcta', appealed: 'Cuenta como acierto. Se añade a las respuestas:',
+    quitText: 'Tus respuestas se guardan. Hasta la medianoche puedes seguir la lección desde aquí; los XP y la racha llegan al terminarla.', quitEmpty: 'Aún no hay respuestas, así que no se pierde nada.',
+    trueAnswer: 'En realidad significa:', pairsMissed: 'Parejas completas, con algún fallo',
+  },
+  result: {
+    title: '¡Lección completada!', perfect: '¡Ni un solo error!', rough: '¡Llegaste hasta el final!', xp: 'XP', accuracy: 'Precisión', time: 'Tiempo',
+    parts: { lesson: 'por la lección', remembered: 'por recordar palabras el día que tocaba', perfect: 'por no cometer errores', speed: 'por rapidez' },
+    wordsTitle: 'Tus palabras ganaron fuerza', wordsTitleRough: 'Cómo van tus palabras', fresh: 'nueva', back: 'volverá pronto',
+    haggle: 'Ganado en el regateo con Fira', repaired: '¡Volvió tu racha!', repairLeft: (n) => `Para recuperar la racha: ${lessons(n)}`, tired: 'Hoy estas palabras ya se repasaron y descansan. Mañana volverán a dar todos los XP.',
+    returns: (n) => (n <= 0 ? 'vuelve hoy' : n === 1 ? 'vuelve mañana' : `vuelve en ${days(n)}`), more: 'Otra lección', home: 'Suficiente por hoy', earned: 'Tus ganancias',
+    stubborn: { title: (w) => `«${w}» se esconde`, sub: (n) => `Olvidada ${many(n, 'vez', 'veces')}. ¿Probamos por otro lado?`, example: 'Elegir una frase', note: 'Inventar una pista', noteHint: 'Se parece a… Suena como… Me recuerda a…', compare: 'No confundir con', snooze: 'Posponer un mes', snoozed: 'La palabra descansará un mes', saved: 'Pista guardada', noPhrases: 'No encontramos frases con esta palabra. Una pista con tus propias palabras funciona igual de bien.' },
+    streakFirst: '¡Empieza tu racha!',
+    streakLabel: (n) => form(n, { one: 'día seguido', other: 'días seguidos' }),
+    streakTomorrow: 'Mañana, otra lección y la racha crece',
+    goal: 'Meta diaria', goalDone: '¡Meta diaria cumplida!', quests: 'Retos del día', reward: 'Recompensa', achievement: '¡Nuevo logro!', checkpointDone: '¡Unidad completada!',
+  },
+  quests: {
+    title: 'Retos del día', sub: (t) => `terminan en ${t}`, finished: '¡Reto del día cumplido!', all: 'Cumplir los tres retos cuenta para el logro «Trato justo»',
+    names: {
+      xp: (n) => `Consigue ${n} XP`, due: (n) => `Recuerda ${words(n)} el día que toca`, accuracy: () => 'Termina una lección con un 90\u00A0% de aciertos o más',
+      add: (n) => `Añade ${many(n, 'palabra nueva', 'palabras nuevas')}`, typing: (n) => `Escribe ${many(n, 'respuesta correcta', 'respuestas correctas')}`, listening: (n) => `Reconoce ${words(n)} de oído`,
+      combo: (n) => `Acierta ${n === 1 ? '1 vez' : `${n} veces seguidas`}`, lessons: (n) => `Completa ${lessons(n)}`, learn: (n) => `Descubre ${many(n, 'palabra nueva', 'palabras nuevas')}`,
+    },
+    why: {
+      xp: 'Un poco cada día rinde más que mucho una vez al mes', due: 'Recordar una palabra justo el día que toca la hace más fuerte', accuracy: 'Sin prisa, haz memoria',
+      add: 'Las lecciones también tienen hambre', typing: 'Escribir cuesta más, pero se queda mejor', listening: 'El oído también aprende',
+      combo: 'Concéntrate, respuesta a respuesta', lessons: 'La segunda vuelta afianza la primera', learn: 'Las palabras nuevas esperan su turno',
+    },
+    hm: (h, m) => (h ? `${h} h ${m} min` : `${m} min`), achievements: 'Logros',
+  },
+  ach: {
+    bestStreak: ['Llueva o truene', (n) => `Practica ${n === 1 ? '1 día' : `${days(n)} seguidos`}`],
+    learned: ['Diccionario gordo', (n) => `Lleva ${words(n)} al nivel «Afianzada»`],
+    added: ['Bolsa llena', (n) => `Añade ${words(n)}`],
+    perfect: ['Pasado a limpio', (n) => `Completa ${lessons(n)} sin errores`],
+    typed: ['Buen pulso', (n) => `Escribe ${many(n, 'respuesta correcta', 'respuestas correctas')}`],
+    listened: ['Oído fino', (n) => `Reconoce ${words(n)} de oído`],
+    rescued: ['Segundo encuentro', (n) => `Recuerda ${many(n, 'palabra que se te había olvidado', 'palabras que se te habían olvidado')}`],
+    sprints: ['Patas veloces', (n) => `Completa ${many(n, 'contrarreloj', 'contrarrelojes')}`],
+    questDays: ['Trato justo', (n) => `Cumple todos los retos del día ${many(n, 'vez', 'veces')}`],
+    courses: ['Políglota', (n) => `Aprende ${many(n, 'idioma')} (con cinco palabras vistas${verb(n, '', ' en cada uno')})`],
+  },
+  achLevel: (a, b) => `${a} de ${b}`, achMax: 'Todos los niveles alcanzados',
+  shop: {
+    window: 'Vitrina de la semana', windowLeft: (n) => `cambia en ${days(n)}`, sets: { detective: 'Detective privado', pirate: 'Pirata', wizard: 'Mago' }, seasons: { winter: 'De invierno', spring: 'De primavera', summer: 'De verano', autumn: 'De otoño' },
+    rooms: 'Habitaciones', roomsText: 'Cada personaje te recibirá en su propia casa, dentro de tu camino', home: 'Ya en casa', bargain: 'en oferta esta semana', roomNames: { dog: 'Sala de reparto de Buñuelo', cat: 'Sala de lectura de Tinta', fox: 'Plaza del mercado de Fira', hedgehog: 'Estudio de Susurro' },
+    title: 'El puesto de Fira', freeze: 'Protector de racha', freezeText: 'Se activa automáticamente si faltas un día. Puedes guardar hasta dos.', have: (n, m) => `Tienes ${n} de ${m}`,
+    full: 'No caben más', outfits: 'Vestuario', outfitsText: 'Lo que compres se lo puede poner cualquiera de los cuatro', buy: 'Comprar', wear: 'Poner', off: 'Quitar', owned: 'Comprado',
+    items: { bow: 'Corbatín', scarf: 'Bufanda', shades: 'Gafas de sol', party: 'Gorro de fiesta', flower: 'Margarita', beanie: 'Gorro con pompón', medal: 'Medalla', crown: 'Corona', deerstalker: 'Gorra de detective', monocle: 'Monóculo', tie: 'Corbata', tricorn: 'Sombrero de pirata', patch: 'Parche', compass: 'Brújula', wizard: 'Sombrero de mago', stars: 'Gafas de estrellas', cloak: 'Capa', earmuffs: 'Orejeras', lights: 'Guirnalda de luces', wreath: 'Corona de flores', ladybird: 'Bichito de la suerte', straw: 'Sombrero de paja', hearts: 'Gafas de corazones', leaves: 'Corona de hojas', acorn: 'Bellota' },
+    how: 'Cómo conseguir botones', howText: 'Con la meta diaria, los retos, los cofres del camino y los logros.', need: (n) => `${verb(n, 'Te falta', 'Te faltan')} ${buttons(n)}`,
+  },
+  me: {
+    album: 'La historia', albumText: 'Al final de cada unidad se abre una escena nueva', albumNext: (n) => `Por descubrir: ${many(n, 'escena')}`, sceneNew: 'Escena nueva',
+    friend: 'Racha compartida', friendText: 'Invita a una sola persona. El día cuenta cuando las dos personas hacen su lección.', friendInvite: 'Invitar a alguien', friendMessage: '¿Compartimos una racha en Wordtails? El día cuenta cuando tú haces tu lección y yo la mía.', friendDone: (n) => `${n}: lección hecha`, friendWaits: (n) => `${n}: lección pendiente`, friendLeave: 'Salir', friendLeaveTitle: '¿Salir de la racha compartida?', friendLeaveText: 'Terminará para las dos personas. Tu propia racha se mantiene.', friendDays: (n) => form(n, { one: 'día compartido', other: 'días compartidos' }),
+    title: 'Perfil', streakDays: (n) => form(n, { one: 'día de racha', other: 'días de racha' }), best: 'récord', xp: 'XP en total', learned: (n) => form(n, { one: 'palabra afianzada', other: 'palabras afianzadas' }), stats: 'En cifras', week: 'Últimas semanas', legendDone: 'lección', legendFrozen: 'protector',
+    weekdays: ['lu', 'ma', 'mi', 'ju', 'vi', 'sá', 'do'], settings: 'Ajustes', team: 'El equipo', accuracy: 'precisión',
+  },
+  settings: {
+    title: 'Ajustes', lang: 'Idioma de la app', theme: 'Tema', themes: { auto: 'Igual que Telegram', light: 'Claro', dark: 'Oscuro' }, goal: 'Meta diaria',
+    sound: 'Sonidos', soundText: 'Señales de respuesta correcta e incorrecta', listening: 'Ejercicios de escucha', listeningText: 'Desactívalos si sueles practicar sin auriculares',
+    reminder: 'Recordatorios', reminderText: 'Como máximo uno al día y solo si falta cumplir la meta', hour: 'Hora', tz: (z) => `Zona horaria: ${z}`,
+    exportTitle: 'Exportar mis palabras', exportText: 'El bot enviará una tabla al chat', exportGo: 'Enviar', exportDone: 'La tabla ya está en el chat',
+    needStart: 'El bot no puede escribir primero. Abre el chat con el bot y toca «Iniciar».',
+  },
+  streak: {
+    best: (n) => `récord: ${days(n)}`, repairTitle: 'Puedes recuperar la racha', repairText: (n, today) => `Completa ${lessons(n)} antes de que termine el día de ${today ? 'hoy' : 'mañana'} y volverá tu racha anterior.`,
+    backTitle: '¡Qué bien que hayas vuelto!', stillKnow: (n, m) => `Aún recuerdas ${n} de ${words(m)}`, waiting: (n) => n === 0 ? 'Por ahora no hay nada que repasar.' : `${words(n)} ${verb(n, 'espera', 'esperan')} un repaso. ${n <= 8 ? 'Es una sola lección.' : 'Empezaremos por las más fáciles.'}`, easyLesson: 'Una lección fácil para empezar', lostShort: (n) => `Tu última racha: ${days(n)}. Las palabras siguen contigo.`,
+    title: 'Racha', savedTitle: 'Racha a salvo', lostTitle: 'La racha terminó', lost: 'Eso duró tu última racha. Las palabras que aprendiste siguen contigo.',
+    saved: (n) => `${verb(n, 'Se usó', 'Se usaron')} ${many(n, 'protector', 'protectores')}. La racha continúa.`,
+    freezes: (n) => many(n, 'protector de reserva', 'protectores de reserva'), today: 'La lección de hoy ya cuenta', notYet: 'La lección de hoy está pendiente', goal: (a, b) => `${a} de ${b} XP` },
+  bot: {
+    name: 'Wordtails', menu: 'Aprender', open: 'Abrir Wordtails',
+    short: 'Aprende tus palabras de películas, libros y charlas. Lecciones cortas, cuatro ayudantes con cola y una racha que cuidar.',
+    description: '¡Hola! Aquí no se estudian listas ajenas, sino tus palabras.\n\nAñade una que hayas encontrado en una película, un libro o una conversación. Buñuelo, Tinta, Fira y Susurro la convertirán en un juego corto y te la traerán de vuelta el día en que empieces a olvidarla.\n\nToca «Iniciar» y Buñuelo te lo enseña todo.',
+    start: (name) => `${name ? `¡Hola, ${name}!` : '¡Hola!'} Soy Buñuelo, el cartero. ¡Reparto palabras!\n\nTú las encuentras en películas, libros y conversaciones, y yo te las traigo una y otra vez hasta que se te queden. ¡Dos minutos al día, palabra de cartero!\n\nToca aquí abajo, ¡la bolsa ya está preparada!`,
+    help: 'Cómo funciona:\n\n1. Abre la app y elige un idioma.\n2. Envía palabras aquí mismo: «awkward», «awkward - incómodo» o una lista entera. En la app también se puede.\n3. Haz lecciones de dos o tres minutos. Las palabras volverán justo el día que toca.\n\nSi falta cumplir la meta diaria, por la noche me asomo con un solo recordatorio. Se desactiva con /remind o en los ajustes.\n\nBuñuelo',
+    other: 'Las fotos y los audios los sé olfatear, ¡pero todavía no los sé leer! Mándame la palabra escrita y la meto en la bolsa.',
+    words: {
+      added: (w, tr) => `${says(w, tr)}\n\n¡A la bolsa!`,
+      known: (w, tr) => `${says(w, tr)}\n\n¡Esa ya la llevaba en la bolsa!`, knownMore: (w, tr) => `${says(w, tr)}\n\n¡Esa ya la llevaba en la bolsa! Anoté la traducción nueva en la etiqueta.`,
+      corrected: (a, b) => `En «${a}» no vive nadie, así que llevé la palabra a «${b}».`,
+      list: (n, l) => `¡Esto sí que es un envío! En la bolsa ${verb(n, 'entró', 'entraron')} ${words(n)}. Curso: ${l.toLowerCase()}.`,
+      listKnown: (n) => `${n === 1 ? 'Esta palabra ya viaja con nosotros.' : `Estas ${n} palabras ya viajan con nosotros.`} ¡Por eso la bolsa estaba calentita!`, listNone: 'No encontré traducciones y la bolsa sigue vacía. Mándame las palabras así: palabra - traducción.',
+      alsoKnown: (n) => `Viejas conocidas: ${n}.`, noTranslation: (l) => `Sin traducción: ${l}. Mándalas así: palabra - traducción.`,
+      pick: (l) => `¡Aquí viene una fila entera de palabras! ¿Cuál meto en la bolsa? Curso: ${l.toLowerCase()}. La frase irá como ejemplo.\n\nToca una opción o responde a este mensaje con otra palabra.`,
+      pickOwn: (l) => `¡Aquí viene una fila entera de palabras en tu idioma! ¿Cuál traduzco y meto en la bolsa? Curso: ${l.toLowerCase()}.\n\nToca una opción o responde a este mensaje con otra palabra.`,
+      whole: 'La frase entera', more: 'Añadir otra palabra', keep: (w) => `Usar «${w}»`, chooseWord: 'Elige otra palabra o responde a este mensaje con la tuya.',
+      noAnswer: (w) => `Corrí a buscar la traducción de «${w}» y nadie abrió la puerta. Mándala otra vez dentro de un rato o ya con su traducción: palabra - traducción.`,
+      sentences: (l) => `Y aquí hay varias palabras por línea:\n${l}\n\n¡Mándamelas de una en una y elegimos qué llevarnos!`,
+      picked: (w, tr) => `${says(w, tr)}\n\n¡En la bolsa, junto con su frase!`,
+      unknown: (w) => `Olfateé «${w}» por todos lados y no encontré traducción. Mándala así: palabra - traducción.`,
+      noCourse: '¡Ya tengo la palabra entre los dientes! Falta elegir idioma. Abre la app, es un minuto.', nothing: 'Aquí no veo palabras nuevas. ¡Mándame una palabra, un par «palabra - traducción» o una lista entera!',
+      other: 'Otra traducción', course: 'Otro curso', remove: 'Quitar', undoList: 'Quitar estas palabras', back: 'Atrás',
+      chooseTranslation: 'Elige otra o responde a este mensaje con la tuya.', chooseCourse: (w) => `¿A qué bolsa paso «${w}»?`,
+      changed: (w, tr) => `${says(w, tr)}\n\n¡Etiqueta nueva, pegada y alisada!`, moved: (_w, l, text) => `¡Cambio de bolsa! Curso: ${l.toLowerCase()}.\n\n${text}`,
+      removed: (w) => `Saqué «${w}» de la bolsa. ¡Como si nunca hubiera estado!`, undone: (n) => `${verb(n, 'Salió', 'Salieron')} de la bolsa: ${words(n)}.`, gone: 'Eso ya no está en la bolsa.',
+      quiz: (w) => `Mientras tanto, una palabra de prueba. ¿Qué significa «${w}»?`, quizRight: (w, tr) => `${says(w, tr)} ¡Correcto! Una palabra ya está en casa, las demás esperan en la app.`,
+      quizWrong: (w, tr) => `${says(w, tr)} ¡Ahora ya lo sabemos! Te la traeré otra vez; las demás esperan en la app.`,
+      yes: '¡Vamos!', no: 'Ahora no', linkGone: 'Este enlace ya no funciona. ¡Pide uno nuevo!',
+      friendAsk: (n) => `¡${n || 'Alguien que conoces'} quiere compartir una racha contigo! El día cuenta cuando las dos personas hacen su lección. Esa persona verá tu nombre y si ya hiciste la lección de hoy. Nada más. ¿Chocamos las patas?`,
+      friendYes: (n) => `¡Hecho! Ahora compartes una racha con ${n || 'esa persona'}. La tienes en tu perfil. ¡Ya traigo una bolsa para dos!`,
+      friendNo: '¡De acuerdo! El enlace espera dos semanas, por si acaso.', friendSelf: '¡Ese enlace es tuyo! Quererse es sano, pero una racha compartida pide dos. Envíaselo a alguien.', friendBusy: 'La racha compartida es solo para dos, y los dos lugares están ocupados. Si ya tienes una, puedes salir de ella en el perfil.',
+      sharedAsk: (n, count, l, sample) => `¡${n || 'Alguien que conoces'} comparte palabras contigo! El paquete trae ${words(count)}. Curso: ${l.toLowerCase()}.\n\n${sample}\n\n¿A la bolsa?`, sharedYes: 'Añadir', sharedNo: 'Dejé el paquete junto a la puerta. ¡El enlace funciona dos semanas!',
+      failed: '¡Uy, tropecé con mis propias patas! Mándamelo otra vez dentro de un rato.', slow: '¡Uf, no tan rápido! Dales un minuto de descanso a mis patas.', full: '¡La bolsa no cierra: ya lleva 5000 palabras! Saca en la app las que viven en tu cabeza desde hace tiempo.',
+      alreadyLearning: (w) => `«${w}» ya salió en una lección. Puedes quitarla en la app, en tu lista de palabras.`, old: 'Esta opción ya se jubiló. ¡Mándame la palabra otra vez!',
+    },
+    week: (n, grown, hard) => `¡Correo del domingo! Esta semana: ${lessons(n)}${grown ? ` y ${many(grown, 'palabra más firme', 'palabras más firmes')}` : ''}.${hard ? `\n\nLa más terca: ${hard.term} (${hard.translation}). ¡Muerde, pero la vamos a domar!` : '\n\nNi una sola palabra mordió en serio. ¡Qué orgullo!'}\n\n¿Estrenamos la semana con una lección?`,
+    remindOff: 'De acuerdo, no llamaré a la puerta. Si cambias de idea, /remind activa otra vez los recordatorios. ¡Estaré cerca!',
+    remindOn: (h) => `¡Trato hecho! Si falta cumplir la meta diaria, me asomo. Hora aproximada: ${h}. Se desactiva con el mismo /remind.`,
+    commands: { start: 'Abrir la app', help: 'Cómo funciona', remind: 'Activar o desactivar los recordatorios' },
+    go: 'A la lección',
+    exported: (l) => `${l}: ¡todas las palabras en su sitio, ni una se cayó por el camino! La tabla se abre donde quieras, y sus líneas se pueden pegar otra vez en la app.\n\nBuñuelo`,
+  },
+}

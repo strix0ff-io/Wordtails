@@ -1,0 +1,246 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+import { formOnly, pluralizer } from '../../i18n/plural.ts'
+import type { Dict } from '../../i18n/types.ts'
+import { asPair, asSentence } from '../../text.ts'
+
+// Words that are the same everywhere:
+// course: cours | unit: unité | path: parcours | lesson: leçon | review: révision | sprint: sprint | unit finale: bilan de l’unité | chest: coffre
+// streak: série (a TV series is always "série télé") | streak for two: série à deux | streak freeze: gel de série, gel
+// buttons, the currency: boutons. To press in the chat: "touche une proposition", so that nobody looks for buttons of clothes
+// stall: échoppe (tab, heading, sign) | market: marché | wardrobe: garde-robe | rooms: décors
+// quests: quêtes | awards: trophées | XP: XP, masculine plural | exercise: exercice | hint: astuce
+// strength: Nouveau, Déjà vu, S’installe, Tient bon, Solide, Par cœur
+// the bag: sacoche | the chat: discussion (a "chat" is a cat here) | the app: appli
+// dog: Bretzel | cat: Rature (a crossing-out, with a "rat" in it) | fox: Margot | hedgehog: Murmure
+const p = pluralizer('fr')
+const form = formOnly('fr')
+/** A million takes "de": "1 000 000 de mots". */
+const many = (n: number, one: string, other = `${one}s`) => p(n, { one, many: `${/^[aeéêiouh]/.test(other) ? 'd’' : 'de '}${other}`, other })
+const only = (n: number, one: string, other: string) => form(n, { one, many: `de ${other}`, other })
+/** A bare number, grouped like the ones with a word: "1 000". */
+const grouped = new Intl.NumberFormat('fr')
+const num = (n: number) => grouped.format(n)
+const days = (n: number) => many(n, 'jour')
+const words = (n: number) => many(n, 'mot')
+const buttons = (n: number) => many(n, 'bouton')
+const pair = (a: string, b: string) => asPair(a, b, '\u00A0: ')
+const says = (w: string, tr: string) => asSentence(pair(w, tr))
+
+export const ui: Dict = {
+  appName: 'Wordtails',
+  langName: 'Français',
+  names: { dog: 'Bretzel', cat: 'Rature', fox: 'Margot', hedgehog: 'Murmure' },
+  roles: { dog: 'facteur, livre les mots', cat: 'correctrice, traque les fautes', fox: 'tient l’échoppe', hedgehog: 'ingénieur du son, chuchote toujours' },
+  days, words, buttons, pair,
+  percent: (n) => `${n}\u202F%`,
+  common: {
+    next: 'Suivant', back: 'Retour', save: 'Enregistrer', cancel: 'Annuler', delete: 'Supprimer', close: 'Fermer', done: 'Terminé',
+    retry: 'Réessayer', add: 'Ajouter', ok: 'Compris', loading: 'Une seconde…', play: 'Écouter',
+  },
+  tabs: { path: 'Parcours', words: 'Mots', quests: 'Quêtes', shop: 'Échoppe', me: 'Profil' },
+  errors: {
+    offlineTitle: 'Pas de connexion', server: 'Il y a eu un problème. Réessaie.', expiredTitle: 'Il faut rouvrir l’appli',
+    expired: 'L’appli est ouverte depuis trop longtemps. Ferme-la et rouvre-la depuis la discussion avec le bot.',
+    outsideTitle: 'Ouvre Wordtails dans Telegram', outside: 'Wordtails vit dans Telegram. Ouvre-le avec le bouton du menu, dans la discussion avec le bot.',
+    slow: 'Trop vite\u202F! Attends une minute et réessaie.', gone: 'Ce n’est plus ici\u00A0: sans doute supprimé depuis un autre appareil.',
+    tooMany: 'Ta liste est pleine\u00A0: elle contient 5\u202F000 mots. Supprime ceux que tu connais depuis longtemps.', noBot: 'Ouvre d’abord la discussion avec le bot et appuie sur «\u00A0Démarrer\u00A0».', hasFriend: 'Tu as déjà une série à deux. Quitte-la d’abord.',
+    langFailed: 'Cette langue ne s’est pas chargée. Vérifie ta connexion et choisis-la de nouveau.',
+    pending: 'Ta leçon est enregistrée sur ce téléphone. Elle partira dès que la connexion reviendra.',
+  },
+  export: { word: 'mot', translation: 'traduction', example: 'exemple', level: 'niveau', next: 'prochaine révision' },
+  onboarding: {
+    hello: 'Apprends les mots dont tu as besoin', helloSub: 'Ceux des films, des livres et des conversations. Nous, on t’aide à les garder en tête.',
+    begin: 'Commencer', language: 'Quelle langue apprends-tu\u202F?', languageSub: 'Tu pourras en ajouter d’autres plus tard',
+    search: 'Chercher une langue', goal: 'Quel objectif par jour\u202F?', goalSub: 'Facile à changer dans les réglages',
+    themesTitle: 'D’où viennent tes mots\u202F?', themes: { film: 'D’un film', trip: 'D’un voyage', work: 'Du travail', book: 'D’un livre', own: 'J’écris les miens' }, themeHint: 'Coche ceux qu’il te faut, les autres ne seront pas ajoutés', pickAll: 'Tous', addPicked: (n) => `Ajouter ${words(n)}`,
+    trialDone: 'Cinq mots en une minute\u202F!', trialText: 'Voilà, ce n’est pas plus compliqué que ça. À tes mots, maintenant\u00A0: ceux que tu as croisés hier et déjà perdus en route.', trialGo: 'Ajouter mes mots',
+    few: (n) => `Encore ${words(n)} et la leçon sera plus vivante`, goalAfter: 'Première leçon terminée. Quel objectif par jour\u202F?',
+    goalNames: { 10: 'Tranquille', 20: 'Régulier', 30: 'Sérieux', 50: 'À fond' },
+    goalHint: (xp) => `${xp} XP, ${xp <= 10 ? 'une leçon' : xp <= 20 ? 'une ou deux leçons' : xp <= 30 ? 'deux leçons' : 'trois ou quatre leçons'}`,
+    first: 'Ajoute tes premiers mots', firstSub: 'Trois suffisent pour une leçon',
+    starter: 'Pas de mots sous la main\u202F? Prends-en cinq pour essayer',
+    startLesson: 'Faire la première leçon', later: 'Passer pour l’instant',
+    meet: 'Voici ton équipe',
+  },
+  course: {
+    title: 'Mes cours', add: 'Nouveau cours', words, due: (n) => `${num(n)} à réviser`,
+    base: 'Traduire en', baseTitle: 'Dans quelle langue traduire les mots\u202F?', remove: 'Supprimer le cours', removeTitle: (l) => `Supprimer le cours «\u00A0${l}\u00A0»\u202F?`,
+    removeText: (n) => `Il contient ${words(n)} et toute ta progression. Pendant un mois, tu peux le récupérer ici\u202F; ensuite, il disparaît pour de bon.`,
+    noAudio: 'Il n’existe pas de voix gratuite pour cette langue\u00A0: les leçons n’auront pas d’exercices d’écoute.',
+    have: 'Tu l’apprends déjà', deleted: 'Supprimés', restore: 'Récupérer', daysLeft: (n) => `disparaît dans ${days(n)}`, restored: 'Ton cours est de retour',
+  },
+  path: {
+    unit: (n) => `Unité ${n}`, unitEmpty: 'Les mots de tes leçons apparaîtront ici', start: 'Commencer', open: 'Ouvrir',
+    nodes: { learn: 'Leçon', review: 'Révision', sprint: 'Sprint', checkpoint: 'Bilan de l’unité', chest: 'Coffre' },
+    about: {
+      learn: 'De nouveaux mots, et ceux qu’il est temps de réviser', review: 'Seulement des mots déjà vus, les plus fragiles d’abord',
+      sprint: 'Des mots contre la montre', checkpoint: 'Les mots de l’unité, sans aide',
+      chest: 'Un cadeau pour le chemin parcouru',
+    },
+    locked: 'Termine d’abord les étapes précédentes', passed: 'Étape terminée. Tu peux la refaire, mais sans les récompenses du parcours.',
+    dueTitle: (n) => many(n, 'mot à réviser', 'mots à réviser'),
+    dueNone: 'Tout est révisé', practise: 'Réviser', next: 'La suite du parcours',
+    noWordsTitle: 'Ce cours est vide', noWords: 'Ajouter des mots', chestGot: (n) => `+${buttons(n)}`,
+    consolidation: 'Consolidation', grown: 'En progrès', rename: 'Nommer l’unité', renameHint: 'Par exemple\u00A0: Série télé, Vacances', renameIdeas: ['Série télé', 'Vacances', 'Travail', 'Livre'],
+    again: 'Réviser des mots', go: 'Continuer', resume: (n, m) => `Exercice ${n} sur ${m}`,
+    resumeTitle: 'Ta leçon t’attend', resumeText: (n, m) => `Tu en étais à l’exercice ${n} sur ${m}. Le début, c’est déjà fait\u202F!`, resumeGo: (n) => `Reprendre à l’exercice ${n}`, resumeDrop: 'Abandonner cette leçon', settled: 'Les réponses de ta leçon inachevée ont été comptées', showDone: (n) => `Unités terminées\u00A0: ${num(n)}`,
+  },
+  list: {
+    title: 'Mots', search: 'Rechercher', count: words, add: 'Ajouter des mots', one: 'Un mot', list: 'Une liste',
+    term: (l) => `Mot en ${l.toLowerCase()}`, translation: 'Traduction', translationHint: 'Séparées par des virgules',
+    example: 'Exemple', exampleOpt: 'Une phrase d’exemple, si tu veux', suggest: 'Propositions', suggesting: 'Je cherche…',
+    noSuggest: 'Aucune proposition, écris ta propre traduction', unsure: 'Une seule source propose cette traduction. Mieux vaut la vérifier.', loadFailed: 'La traduction ne s’est pas chargée.',
+    ownWord: (w, l) => `«\u00A0${w}\u00A0», c’est dans ta langue. En ${l.toLowerCase()}\u00A0:`, ownNone: (w) => `«\u00A0${w}\u00A0», c’est dans ta langue. Écris ici le mot que tu veux apprendre, et celui-ci comme traduction.`, saveNext: 'Ajouter et continuer', added: (n) => `Mots ajoutés\u00A0: ${num(n)}`,
+    listHint: 'Un mot par ligne\u00A0:\nmot - traduction, autre traduction', listPlaceholder: (a, b) => `${a}\n${b}`,
+    parsed: (n) => `Mots trouvés\u00A0: ${num(n)}`, noTr: 'on s’occupe de la traduction', addN: (n) => `Ajouter ${words(n)}`,
+    didYouMean: 'Tu voulais dire', withArticle: 'Avec l’article\u00A0:', known: (w, tr) => `Déjà dans ce cours\u00A0: ${w}, ${tr}. Ajouter un autre sens\u202F?`, addMeaning: 'Ajouter ce sens',
+    phrases: 'Choisis une phrase, elle servira d’exemple', phrasesBy: 'Phrases\u00A0: Tatoeba, CC BY 2.0', phraseBy: (who) => `Phrase\u00A0: Tatoeba${who ? `, ${who}` : ''}`, reading: 'Prononciation', readingHint: 'Facultatif', showReading: 'Comment ça se lit\u202F?',
+    soon: (w) => `${w}\u00A0: au programme de ta prochaine leçon`, soonMany: (n) => n === 1 ? 'Mot ajouté. Il est au programme de ta prochaine leçon' : `Mots ajoutés\u00A0: ${num(n)}. Les premiers sont au programme de ta prochaine leçon`, doubt: 'Vérifie les lignes surlignées', fix: 'Corriger', exampleTr: 'Traduction de l’exemple', learnNext: 'L’apprendre en premier', learnNextOn: 'Au programme de ta prochaine leçon',
+    failed: (n) => `Sans traduction\u00A0: ${words(n)}. Écris ce qui manque et ajoute de nouveau.`,
+    merged: (n) => `Déjà dans la liste, traductions complétées\u00A0: ${words(n)}`,
+    alts: 'Aussi accepté', altsHint: 'D’autres bonnes réponses, séparées par des virgules', edit: 'Modifier le mot', deleteTitle: 'Supprimer ce mot\u202F?', deleteText: (w) => `«\u00A0${w}\u00A0» et sa progression disparaîtront.`,
+    needTerm: 'Écris un mot', needTr: 'Il faut au moins une traduction', exists: 'Ce mot est déjà dans le cours',
+    undo: 'Annuler', undone: (n) => `Mots retirés\u00A0: ${num(n)}`, select: 'Sélectionner', selected: (n) => many(n, 'sélectionné'), selectAll: 'Tous', deleteMany: (n) => `Supprimer ${words(n)}\u202F?`, deleteManyText: 'La progression sera perdue pour de bon.', share: 'Partager', shareMessage: (n, l) => `Je partage ${words(n)} en ${l.toLowerCase()} depuis Wordtails. Un seul geste, et c’est ajouté.`,
+    anyLevel: 'Tous', history: 'Historique', asked: (n, r) => `Demandé ${n} fois, ${many(r, 'bonne réponse', 'bonnes réponses')}`, lapses: (n) => n ? `Oublié ${n} fois` : 'Jamais oublié', mistakes: 'Tes réponses à la place', addedOn: (d) => `Dans la liste depuis le ${d}`,
+    sort: { recent: 'Récents', weak: 'Fragiles', az: 'A–Z' },
+    strength: ['Nouveau', 'Déjà vu', 'S’installe', 'Tient bon', 'Solide', 'Par cœur'],
+    note: 'Astuce pour le retenir', snooze: 'Mettre en pause pendant un mois', wake: 'Remettre dans les leçons', asleep: (n) => `encore ${days(n)} de repos`,
+    dueNow: 'à réviser', dueIn: (n) => `révision dans ${days(n)}`, dueTomorrow: 'révision demain', unseen: 'pas encore vu en leçon',
+    reviews: (n) => many(n, 'révision'),
+    emptyTitle: 'Pas encore de mots', showMore: 'Afficher plus',
+  },
+  lesson: {
+    prompts: {
+      intro: 'Nouveau mot', chooseTr: 'Qu’est-ce que ça veut dire\u202F?', chooseTerm: 'Comment ça se dit\u202F?', trueFalse: 'Traduction\u00A0: vrai ou faux\u202F?',
+      match: 'Retrouve les paires', tiles: 'Reconstitue le mot', typeTerm: 'Écris-le dans la langue que tu apprends', typeTr: 'Écris la traduction',
+      fix: 'Trouve la faute et corrige-la', listenChoose: 'Qu’est-ce que tu entends\u202F?', listenType: 'Écris ce que tu entends', gap: 'Complète la phrase', speed: 'Réponds avant la sonnerie',
+    },
+    tilesPhrase: 'Reconstitue la phrase', useKeyboard: 'Utiliser le clavier', useLetters: 'Utiliser les lettres', useWords: 'Utiliser les mots', typeIn: (l) => `Écris en ${l.toLowerCase()}`,
+    check: 'Vérifier', goOn: 'Continuer', gotIt: 'C’est noté', yes: 'Vrai', no: 'Faux', placeholder: 'Ta réponse',
+    right: 'Bonne réponse\u202F!', rightShort: ['Super\u202F!', 'Exact\u202F!', 'Bien joué\u202F!', 'Parfait\u202F!'], wrong: 'Pas tout à fait', answer: 'Bonne réponse\u00A0:', means: 'Sens\u00A0:',
+    typo: 'Il y a une coquille. Ça s’écrit\u00A0:', accent: 'Attention aux accents\u00A0:', article: 'N’oublie pas l’article\u00A0:', wrongArticle: 'Le mot est juste, pas l’article\u00A0:',
+    otherWord: 'C’est un autre mot de ta liste. Bonne réponse\u00A0:', dontKnow: 'Je ne sais plus', cantListen: 'Je ne peux pas écouter',
+    cantListenNote: 'Pas d’exercices d’écoute dans cette leçon', retryNote: 'On reprend les erreurs', combo: (n) => `${n} d’affilée\u202F!`,
+    knowIt: 'Je le connais déjà', again: 'On le revoit sous un autre angle', remember: 'Pour bien le retenir', yourNote: 'Ton astuce\u00A0:',
+    fixTap: 'Touche le mot qui cloche', fixWrite: 'Que faut-il écrire\u202F?', sure: 'Je parie\u202F!', unsure: 'Je crois', house: (n, m) => `Maison ${n} sur ${m}`, onAir: 'À l’antenne', pot: 'Boutons gagnés',
+    scenario: { route: 'La tournée de Bretzel', edit: 'Les épreuves de Rature', haggle: 'Marchandage avec Margot', radio: 'Murmure à l’antenne' },
+    quitTitle: 'Quitter la leçon\u202F?', stay: 'Rester', quit: 'Quitter', speedStart: 'C’est parti', speedInfo: (n, s) => `${words(n)}, ${many(s, 'seconde')}`,
+    speedResult: (a, b) => `Bonnes réponses\u00A0: ${a} sur ${b}`, timeUp: 'Temps écoulé', keys: 'Lettres', space: 'espace', erase: 'Effacer', noAudioNow: 'Le son ne s’est pas chargé',
+    usage: 'C’est juste. En entier\u00A0:', form: 'C’est le bon mot. Dans ta liste\u00A0:', realWord: 'C’est un autre mot. Bonne réponse\u00A0:',
+    appeal: 'Ma réponse est juste aussi', appealed: 'Accepté. Ajouté aux réponses\u00A0:',
+    quitText: 'Tes réponses sont gardées. Jusqu’à minuit, tu peux reprendre la leçon là où elle s’est arrêtée\u202F; les XP et la série comptent une fois la leçon terminée.', quitEmpty: 'Aucune réponse pour l’instant, donc rien à perdre.',
+    trueAnswer: 'En fait, ça veut dire\u00A0:', pairsMissed: 'Toutes les paires y sont, avec un faux pas',
+  },
+  result: {
+    title: 'Leçon terminée\u202F!', perfect: 'Zéro faute\u202F!', rough: 'Jusqu’au bout\u202F!', xp: 'XP', accuracy: 'Précision', time: 'Temps',
+    parts: { lesson: 'pour la leçon', remembered: 'pour les mots retrouvés au bon moment', perfect: 'pour le sans-faute', speed: 'pour la vitesse' },
+    wordsTitle: 'Tes mots sont plus solides', wordsTitleRough: 'Où en sont tes mots', fresh: 'nouveau', back: 'bientôt de retour',
+    haggle: 'Gagné chez Margot', repaired: 'Ta série est de retour\u202F!', repairLeft: (n) => `Encore ${many(n, 'leçon')} pour retrouver ta série`, tired: 'Ces mots ont déjà été révisés aujourd’hui, laisse-les dormir. Demain, ils rapporteront de nouveau tous leurs XP.',
+    returns: (n) => (n <= 0 ? 'revient aujourd’hui' : n === 1 ? 'revient demain' : `revient dans ${days(n)}`), more: 'Encore une leçon', home: 'Je m’arrête là', earned: 'Tes gains',
+    stubborn: { title: (w) => `«\u00A0${w}\u00A0» se cache`, sub: (n) => `Oublié ${n} fois. Et si on le prenait autrement\u202F?`, example: 'Choisir une phrase', note: 'Inventer une astuce', noteHint: 'Ça ressemble à… Ça sonne comme… Ça me rappelle…', compare: 'À ne pas confondre', snooze: 'Mettre en pause pendant un mois', snoozed: 'Le mot prend un mois de repos', saved: 'Astuce enregistrée', noPhrases: 'Aucune phrase trouvée avec ce mot. Une astuce de ton cru marchera tout aussi bien.' },
+    streakFirst: 'Ta série commence\u202F!',
+    streakLabel: (n) => only(n, 'jour d’affilée', 'jours d’affilée'),
+    streakTomorrow: 'Une leçon demain, et ta série grandit encore',
+    goal: 'Objectif du jour', goalDone: 'Objectif du jour atteint\u202F!', quests: 'Quêtes du jour', reward: 'Récompense', achievement: 'Nouveau trophée\u202F!', checkpointDone: 'Unité terminée\u202F!',
+  },
+  quests: {
+    title: 'Quêtes du jour', sub: (t) => `encore ${t}`, finished: 'Quête du jour accomplie\u202F!', all: 'Les trois ensemble comptent pour le trophée «\u00A0Commerce équitable\u00A0»',
+    names: {
+      xp: (n) => `Gagne ${n} XP`, due: (n) => `Souviens-toi de ${words(n)} à réviser`, accuracy: () => 'Termine une leçon avec au moins 90\u202F% de précision',
+      add: (n) => `Ajoute ${many(n, 'nouveau mot', 'nouveaux mots')}`, typing: (n) => `Écris ${many(n, 'bonne réponse', 'bonnes réponses')}`, listening: (n) => `Reconnais ${words(n)} à l’oreille`,
+      combo: (n) => `Réponds juste ${n} fois d’affilée`, lessons: (n) => `Termine ${many(n, 'leçon')}`, learn: (n) => `Découvre ${many(n, 'nouveau mot', 'nouveaux mots')}`,
+    },
+    why: {
+      xp: 'Un peu chaque jour vaut mieux que beaucoup une fois par mois', due: 'Un mot retrouvé le bon jour s’accroche mieux', accuracy: 'Rien ne presse, cherche bien',
+      add: 'Les leçons ont besoin de provisions', typing: 'Écrire, c’est plus dur, mais ça reste mieux', listening: 'Les oreilles apprennent aussi',
+      combo: 'Garde le fil, une réponse à la fois', lessons: 'Le deuxième passage fixe le premier', learn: 'Les nouveaux mots attendent leur tour',
+    },
+    hm: (h, m) => (h ? `${h}\u00A0h ${m}\u00A0min` : `${m}\u00A0min`), achievements: 'Trophées',
+  },
+  ach: {
+    bestStreak: ['Par tous les temps', (n) => `Fais ta leçon ${days(n)} d’affilée`],
+    learned: ['Gros dictionnaire', (n) => `Fais passer ${words(n)} au niveau «\u00A0Tient bon\u00A0»`],
+    added: ['Sacoche pleine', (n) => `Ajoute ${words(n)}`],
+    perfect: ['Copie propre', (n) => `Termine ${many(n, 'leçon')} sans faute`],
+    typed: ['Belle plume', (n) => `Écris ${many(n, 'bonne réponse', 'bonnes réponses')}`],
+    listened: ['Oreille fine', (n) => `Reconnais ${words(n)} à l’oreille`],
+    rescued: ['Retrouvailles', (n) => `Retrouve ${many(n, 'mot oublié', 'mots oubliés')}`],
+    sprints: ['Pattes rapides', (n) => `Termine ${many(n, 'sprint')}`],
+    questDays: ['Commerce équitable', (n) => `Accomplis toutes les quêtes du jour ${n} fois`],
+    courses: ['Polyglotte', (n) => `Apprends ${many(n, 'langue')} (au moins cinq mots vus par langue)`],
+  },
+  achLevel: (a, b) => `${a} sur ${b}`, achMax: 'Tous les niveaux atteints',
+  shop: {
+    window: 'La vitrine de la semaine', windowLeft: (n) => `change dans ${days(n)}`, sets: { detective: 'Détective', pirate: 'Pirate', wizard: 'Sorcier' }, seasons: { winter: 'Hiver', spring: 'Printemps', summer: 'Été', autumn: 'Automne' },
+    rooms: 'Décors', roomsText: 'Chacun t’accueille chez lui, directement sur ton parcours', home: 'À la maison', bargain: 'moins cher cette semaine', roomNames: { dog: 'Le centre de tri de Bretzel', cat: 'La bibliothèque de Rature', fox: 'La place du marché de Margot', hedgehog: 'Le studio de Murmure' },
+    title: 'L’échoppe de Margot', freeze: 'Gel de série', freezeText: 'S’active tout seul si tu manques un jour. Deux en réserve au maximum.', have: (n, m) => `Tu en as ${n} sur ${m}`,
+    full: 'Réserve pleine', outfits: 'Garde-robe', outfitsText: 'Ce que tu achètes va à n’importe lequel des quatre', buy: 'Acheter', wear: 'Mettre', off: 'Enlever', owned: 'Acheté',
+    items: { bow: 'Nœud papillon', scarf: 'Écharpe', shades: 'Lunettes noires', party: 'Chapeau de fête', flower: 'Marguerite', beanie: 'Bonnet à pompon', medal: 'Médaille', crown: 'Couronne', deerstalker: 'Casquette de détective', monocle: 'Monocle', tie: 'Cravate', tricorn: 'Tricorne', patch: 'Cache-œil', compass: 'Boussole', wizard: 'Chapeau de sorcier', stars: 'Lunettes en étoile', cloak: 'Cape', earmuffs: 'Cache-oreilles', lights: 'Guirlande lumineuse', wreath: 'Couronne de fleurs', ladybird: 'Coccinelle', straw: 'Chapeau de paille', hearts: 'Lunettes en cœur', leaves: 'Couronne de feuilles', acorn: 'Gland de chêne' },
+    how: 'Comment gagner des boutons', howText: 'Avec l’objectif du jour, les quêtes, les coffres du parcours et les trophées.', need: (n) => `Il manque ${buttons(n)}`,
+  },
+  me: {
+    album: 'L’histoire', albumText: 'Une nouvelle scène s’ouvre à la fin de chaque unité', albumNext: (n) => `Encore ${many(n, 'scène')} à venir`, sceneNew: 'Nouvelle scène',
+    friend: 'Série à deux', friendText: 'Invite quelqu’un. Le jour compte quand vos deux leçons sont faites.', friendInvite: 'Inviter quelqu’un', friendMessage: 'On apprend des mots ensemble sur Wordtails\u202F? Chaque jour où nos deux leçons sont faites, notre série grandit.', friendDone: (n) => `${n} a fait sa leçon aujourd’hui`, friendWaits: (n) => `${n} n’a pas encore fait sa leçon`, friendLeave: 'Quitter', friendLeaveTitle: 'Quitter la série à deux\u202F?', friendLeaveText: 'Elle s’arrêtera pour vous deux. Ta propre série continue.', friendDays: (n) => only(n, 'jour à deux', 'jours à deux'),
+    title: 'Profil', streakDays: (n) => only(n, 'jour de série', 'jours de série'), best: 'record', xp: 'XP en tout', learned: (n) => only(n, 'mot qui tient bon', 'mots qui tiennent bon'), stats: 'En chiffres', week: 'Ces dernières semaines', legendDone: 'leçon faite', legendFrozen: 'gel',
+    weekdays: ['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'], settings: 'Réglages', team: 'L’équipe', accuracy: 'précision',
+  },
+  settings: {
+    title: 'Réglages', lang: 'Langue de l’appli', theme: 'Thème', themes: { auto: 'Comme Telegram', light: 'Clair', dark: 'Sombre' }, goal: 'Objectif du jour',
+    sound: 'Sons', soundText: 'Un signal pour les bonnes et les mauvaises réponses', listening: 'Exercices d’écoute', listeningText: 'À désactiver si tu fais souvent tes leçons sans casque',
+    reminder: 'Rappels', reminderText: 'Un par jour au maximum, et seulement si l’objectif du jour n’est pas atteint', hour: 'Heure', tz: (z) => `Fuseau horaire\u00A0: ${z}`,
+    exportTitle: 'Exporter mes mots', exportText: 'Le bot envoie un tableau dans la discussion', exportGo: 'Envoyer', exportDone: 'Le tableau est dans la discussion',
+    needStart: 'Le bot ne peut pas écrire en premier. Ouvre la discussion avec lui et appuie sur «\u00A0Démarrer\u00A0».',
+  },
+  streak: {
+    best: (n) => `record\u00A0: ${days(n)}`, repairTitle: 'Ta série peut revenir', repairText: (n, today) => `Termine ${many(n, 'leçon')} avant la fin de la journée${today ? '' : ' de demain'} et ton ancienne série revient.`,
+    backTitle: 'Quelle joie de te revoir\u202F!', stillKnow: (n, m) => `Toujours en mémoire\u00A0: ${words(n)} sur ${num(m)}`, waiting: (n) => n === 0 ? 'Rien à réviser pour l’instant.' : `${many(n, 'mot attend sa révision', 'mots attendent leur révision')}. ${n <= 8 ? 'Une seule leçon suffit.' : 'On commence par les plus faciles.'}`, easyLesson: 'Une leçon facile pour reprendre', lostShort: (n) => `Ta dernière série\u00A0: ${days(n)}. Les mots, eux, sont restés.`,
+    title: 'Série', savedTitle: 'Série sauvée', lostTitle: 'Ta série s’est arrêtée', lost: 'Voilà combien de temps elle a duré. Les mots appris, eux, sont toujours là.',
+    saved: (n) => `${many(n, 'gel utilisé', 'gels utilisés')}. La série continue.`,
+    freezes: (n) => many(n, 'gel en réserve', 'gels en réserve'), today: 'La leçon du jour est faite', notYet: 'Pas encore de leçon aujourd’hui', goal: (a, b) => `${a} sur ${b} XP` },
+  bot: {
+    name: 'Wordtails', menu: 'Apprendre', open: 'Ouvrir Wordtails',
+    short: 'Les mots de tes films, livres et conversations, en leçons courtes. Quatre amis à moustaches, une série de jours à tenir.',
+    description: 'Salut\u202F! Ici, on apprend tes mots à toi, pas la liste de quelqu’un d’autre.\n\nAjoute un mot croisé dans un film, un livre ou une conversation. Bretzel, Rature, Margot et Murmure en font un petit jeu et te le rapportent le jour où tu commencerais à l’oublier.\n\nAppuie sur «\u00A0Démarrer\u00A0» et Bretzel te fera visiter les lieux.',
+    start: (name) => `${name ? `Salut, ${name}\u202F!` : 'Salut\u202F!'} Moi, c’est Bretzel, le facteur. Je livre des mots\u202F!\n\nTu les trouves dans les films, les livres et les conversations, et moi, je te les rapporte jusqu’à ce que tu les connaisses par cœur. Deux minutes par jour, parole de facteur\u202F!\n\nAppuie sur le bouton, ma sacoche est déjà prête\u202F!`,
+    help: 'Comment ça marche\u00A0:\n\n1. Ouvre l’appli et choisis une langue.\n2. Envoie des mots ici même\u00A0: «\u00A0awkward\u00A0», «\u00A0awkward - gênant\u00A0» ou toute une liste. Dans l’appli, ça marche aussi.\n3. Fais des leçons de deux ou trois minutes. Les mots reviennent le bon jour.\n\nSi l’objectif du jour n’est pas atteint, je passe le soir avec un rappel, un seul. Pour l’arrêter\u00A0: /remind ou les réglages.\n\nBretzel',
+    other: 'Les images et les messages vocaux, je sais les renifler, mais pas encore les lire\u202F! Envoie le mot par écrit et il part dans ma sacoche.',
+    words: {
+      added: (w, tr) => `${says(w, tr)}\n\nC’est dans la sacoche\u202F!`,
+      known: (w, tr) => `${says(w, tr)}\n\nÇa voyage déjà avec nous\u202F!`, knownMore: (w, tr) => `${says(w, tr)}\n\nÇa voyage déjà avec nous\u202F! J’ai ajouté le nouveau sens sur l’étiquette.`,
+      corrected: (a, b) => `Personne n’habite à «\u00A0${a}\u00A0», alors j’ai livré chez «\u00A0${b}\u00A0».`,
+      list: (n, l) => `Quel colis\u202F! Dans la sacoche\u00A0: ${words(n)} de plus. Cours\u00A0: ${l.toLowerCase()}.`,
+      listKnown: (n) => n === 1 ? 'Celui-là voyage déjà avec nous, bien au chaud\u202F!' : `Tout ça voyage déjà avec nous\u00A0: ${words(n)}. Au moins, on s’y tient chaud\u202F!`, listNone: 'Aucune traduction trouvée, rien à mettre dans la sacoche. Envoie les mots comme ceci\u00A0: mot - traduction.',
+      alsoKnown: (n) => `${many(n, 'vieille connaissance', 'vieilles connaissances')} dans le lot.`, noTranslation: (l) => `Sans traduction\u00A0: ${l}. Renvoie ça comme ceci\u00A0: mot - traduction.`,
+      pick: (l) => `Quelle ribambelle de mots\u202F! Lequel va dans la sacoche\u202F? Cours\u00A0: ${l.toLowerCase()}. J’y joins la phrase comme exemple.\n\nTouche une proposition, ou réponds à ce message avec un mot à toi.`,
+      pickOwn: (l) => `Quelle ribambelle de mots dans ta langue\u202F! Lequel je traduis pour la sacoche\u202F? Cours\u00A0: ${l.toLowerCase()}.\n\nTouche une proposition, ou réponds à ce message avec un mot à toi.`,
+      whole: 'Le tout', more: 'Prendre encore un mot', keep: (w) => `Garder «\u00A0${w}\u00A0»`, chooseWord: 'Choisis un autre mot, ou réponds à ce message avec le tien.',
+      noAnswer: (w) => `J’ai couru chercher une traduction pour «\u00A0${w}\u00A0», et personne ne m’a ouvert. Renvoie ça un peu plus tard, ou avec la traduction\u00A0: mot - traduction.`,
+      sentences: (l) => `Et là, il y a plusieurs mots par ligne\u00A0:\n${l}\n\nEnvoie une ligne à la fois, et on choisira quoi prendre\u202F!`,
+      picked: (w, tr) => `${says(w, tr)}\n\nC’est emballé avec la phrase\u202F!`,
+      unknown: (w) => `J’ai reniflé «\u00A0${w}\u00A0» sous toutes les coutures, et pas de traduction. Envoie-le comme ceci\u00A0: mot - traduction.`,
+      noCourse: 'Je tiens le mot dans ma gueule\u202F! Il ne reste qu’à choisir une langue\u00A0: ouvre l’appli, ça prend une minute.', nothing: 'Je ne vois pas de nouveau mot ici. Envoie un mot, une paire «\u00A0mot - traduction\u00A0» ou toute une liste\u202F!',
+      other: 'Autre traduction', course: 'Autre cours', remove: 'Retirer', undoList: 'Retirer ces mots', back: 'Retour',
+      chooseTranslation: 'Choisis-en une autre, ou réponds à ce message avec la tienne.', chooseCourse: (w) => `Dans quelle sacoche je mets «\u00A0${w}\u00A0»\u202F?`,
+      changed: (w, tr) => `${says(w, tr)}\n\nNouvelle étiquette, c’est fait\u202F!`, moved: (_w, l, text) => `Changement de sacoche\u202F! Cours\u00A0: ${l.toLowerCase()}.\n\n${text}`,
+      removed: (w) => `«\u00A0${w}\u00A0» n’est plus dans la sacoche. Ni vu ni connu\u202F!`, undone: (n) => `Dans la sacoche\u00A0: ${words(n)} de moins.`, gone: 'Ce n’est plus dans la sacoche.',
+      quiz: (w) => `En attendant, un mot pour s’échauffer. Que veut dire «\u00A0${w}\u00A0»\u202F?`, quizRight: (w, tr) => `${says(w, tr)} Exact\u202F! Et un mot à la maison, un\u202F! Les autres attendent dans l’appli.`,
+      quizWrong: (w, tr) => `${says(w, tr)} Maintenant, on le sait\u202F! Je repasserai avec, et les autres attendent dans l’appli.`,
+      yes: 'C’est parti', no: 'Pas maintenant', linkGone: 'Ce lien ne marche plus. Demandes-en un tout neuf\u202F!',
+      friendAsk: (n) => `${n || 'Quelqu’un'} te propose d’apprendre des mots à deux, avec une série commune\u202F! Le jour compte quand vos deux leçons sont faites. L’autre personne verra ton nom et si tu as fait une leçon aujourd’hui. Rien d’autre. On se serre la patte\u202F?`,
+      friendYes: (n) => `C’est fait\u202F! ${n ? `${n} et toi, vous avez` : 'Vous avez'} maintenant une série à deux. Elle est dans ton profil. Une sacoche pour deux, j’arrive\u202F!`,
+      friendNo: 'D’accord\u202F! Le lien reste valable deux semaines, au cas où.', friendSelf: 'C’est ton propre lien\u202F! S’entendre avec soi-même, c’est sain, mais une série à deux, ça se fait à deux. Envoie-le à quelqu’un.', friendBusy: 'Une série à deux, ça fait deux places, et elles sont prises. Si tu as déjà une série à deux, tu peux la quitter dans ton profil.',
+      sharedAsk: (n, count, l, sample) => `${n || 'Quelqu’un'} partage des mots avec toi\u202F! Dans le colis\u00A0: ${words(count)}. Cours\u00A0: ${l.toLowerCase()}.\n\n${sample}\n\nOn met ça dans la sacoche\u202F?`, sharedYes: 'Ajouter', sharedNo: 'J’ai laissé le colis devant la porte. Le lien marche pendant deux semaines\u202F!',
+      failed: 'Oups, je me suis pris les pattes dans le tapis\u202F! Renvoie ça dans un petit moment.', slow: 'Holà, pas si vite\u202F! Laisse souffler mes pattes une minute.', full: 'La sacoche ne ferme plus\u00A0: il y a 5\u202F000 mots dedans\u202F! Supprime dans l’appli ceux qui habitent déjà dans ta tête.',
+      alreadyLearning: (w) => `«\u00A0${w}\u00A0», on l’a déjà vu en leçon. Pour le supprimer, va dans l’appli, dans ta liste de mots.`, old: 'Ce bouton a pris sa retraite. Renvoie-moi le mot\u202F!',
+    },
+    week: (lessons, grown, hard) => `Courrier du dimanche\u202F! Cette semaine\u00A0: ${many(lessons, 'leçon')}${grown ? `, ${many(grown, 'mot plus solide', 'mots plus solides')}` : ''}.${hard ? `\n\nLe plus têtu\u00A0: ${hard.term} (${hard.translation}). Il mord, mais on va l’apprivoiser\u202F!` : '\n\nPas un mot n’a mordu pour de vrai. Quelle fierté\u202F!'}\n\nOn ouvre la nouvelle semaine avec une leçon\u202F?`,
+    remindOff: 'D’accord, je ne sonne plus. Pour retrouver les rappels\u00A0: /remind. Je reste dans le quartier\u202F!',
+    remindOn: (h) => `Promis\u202F! Je passe vers ${h.replace(/^0?(\d+):00/, '$1\u00A0h').replace(':', ' h ')} si l’objectif du jour n’est pas atteint. Pour arrêter, c’est encore /remind.`,
+    commands: { start: 'Ouvrir l’appli', help: 'Comment ça marche', remind: 'Activer ou couper les rappels' },
+    go: 'Faire ma leçon',
+    exported: (l) => `${l}\u00A0: tous les mots sont là, pas un n’est tombé de la sacoche\u202F! Ouvre le tableau où tu veux, ou recolle ses lignes dans l’appli.\n\nBretzel`,
+  },
+}

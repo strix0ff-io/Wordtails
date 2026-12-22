@@ -1,0 +1,63 @@
+# Secrets. The example holds no token.
+.env
+.env.*
+!.env.example
+
+# User data, backups, recordings, voices and logs of the app
+/data/
+/data-dev/
+
+# Databases, their side files and logs, wherever they end up
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.log
+*.log.*
+
+# Downloaded programs
+/bin/
+
+# Language data, if LANG_DATA points into the project
+/lang-data/
+
+# Dependencies and builds
+node_modules/
+/dist/
+.vite/
+*.tsbuildinfo
+__pycache__/
+*.pyc
+
+# Screenshots of the test scripts, frames of the README pictures
+/shots/
+/frames/
+
+# Archives for the releases, made with git archive
+/release/
+
+# Temporary files
+*.tmp
+*.temp
+*.part
+*.bak
+*.orig
+*.rej
+
+# Editors and tools
+.claude/
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Operating systems
+.DS_Store
+Thumbs.db
+desktop.ini
+.directory
+.fuse_hidden*
+.nfs*

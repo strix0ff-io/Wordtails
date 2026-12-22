@@ -1,0 +1,22 @@
+#lemmas
+from
+form =
+receive =
+received receive
+deceive =
+adapt =
+adopt =
+dessert =
+desert =
+house =
+houses house
+horse =
+though
+through
+go =
+went go
+saw = see
+see =
+color =
+colour =
+letter =

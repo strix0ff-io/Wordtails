@@ -1,0 +1,79 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+import type { DatabaseSync } from 'node:sqlite'
+
+// Changes to the schema since the first release. `SCHEMA` in db.ts describes version 0 and stays
+// as it was: a column added there would never reach a database that already exists. Every step
+// runs once, in one transaction with its number, so it either completes or changes nothing.
+// Only add to the end. New columns need a default, so that the previous release can still run.
+
+type Step = string | ((db: DatabaseSync) => void)
+
+export const MIGRATIONS: Step[] = [
+  // 1: answers the user vouched for, lessons left half-way, courses that can be brought back
+  `ALTER TABLE words ADD COLUMN alts TEXT NOT NULL DEFAULT '[]';
+   ALTER TABLE lessons ADD COLUMN settled TEXT;
+   CREATE TABLE deleted_courses (
+     id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, lang TEXT NOT NULL, words INTEGER NOT NULL,
+     deleted_at INTEGER NOT NULL, data TEXT NOT NULL
+   ) STRICT;
+   CREATE INDEX deleted_courses_user ON deleted_courses (user_id, deleted_at);`,
+  // 2: richer words and the messages under which the bot offers to change a word
+  `ALTER TABLE words ADD COLUMN example_tr TEXT NOT NULL DEFAULT '';
+   ALTER TABLE words ADD COLUMN example_src TEXT NOT NULL DEFAULT '';
+   ALTER TABLE words ADD COLUMN reading TEXT NOT NULL DEFAULT '';
+   ALTER TABLE words ADD COLUMN enriched INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE words ADD COLUMN next_up INTEGER NOT NULL DEFAULT 0;
+   CREATE TABLE bot_cards (
+     chat_id INTEGER NOT NULL, message_id INTEGER NOT NULL, at INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (chat_id, message_id)
+   ) STRICT;`,
+  // 3: what helps with a stubborn word: an association, a pause, and what it was mixed up with
+  `ALTER TABLE words ADD COLUMN note TEXT NOT NULL DEFAULT '';
+   ALTER TABLE words ADD COLUMN snoozed_until INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE words ADD COLUMN mistakes TEXT NOT NULL DEFAULT '[]';`,
+  // 4: a lost streak that can be won back, a path that remembers what it became, limits for easy earnings
+  `ALTER TABLE users ADD COLUMN repair TEXT;
+   ALTER TABLE users ADD COLUMN seen_day TEXT;
+   ALTER TABLE users ADD COLUMN goal_asked INTEGER NOT NULL DEFAULT 0;
+   UPDATE users SET goal_asked = 1 WHERE onboarded = 1;
+   ALTER TABLE courses ADD COLUMN path_log TEXT NOT NULL DEFAULT '{}';
+   ALTER TABLE days ADD COLUMN idle INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE days ADD COLUMN haggle INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE days ADD COLUMN chests INTEGER NOT NULL DEFAULT 0;`,
+  // 5: the story, a streak kept together with a friend, lists to share, limits on new sound
+  `ALTER TABLE users ADD COLUMN scenes TEXT NOT NULL DEFAULT '[]';
+   ALTER TABLE days ADD COLUMN voiced INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE days ADD COLUMN grown INTEGER NOT NULL DEFAULT 0;
+   CREATE TABLE friends (
+     user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, friend_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, since TEXT NOT NULL, best INTEGER NOT NULL DEFAULT 0
+   ) STRICT;
+   CREATE TABLE shares (
+     token TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, kind TEXT NOT NULL, data TEXT NOT NULL, at INTEGER NOT NULL
+   ) STRICT;
+   CREATE INDEX shares_user ON shares (user_id, kind, at);`,
+  // 6: numbers of courses and words that are never given out twice, and messages to the bot that
+  // survive a crash. The start leaves a gap, because nobody knows what has been deleted before.
+  `CREATE TABLE ids (name TEXT PRIMARY KEY, last INTEGER NOT NULL) STRICT;
+   INSERT INTO ids SELECT 'courses', 1000 + MAX(COALESCE((SELECT MAX(id) FROM courses), 0), COALESCE((SELECT MAX(id) FROM deleted_courses), 0));
+   INSERT INTO ids SELECT 'words', 1000 + MAX(COALESCE((SELECT MAX(id) FROM words), 0), COALESCE((SELECT MAX(json_extract(w.value, '$.id')) FROM deleted_courses d, json_each(d.data, '$.words') w), 0));
+   CREATE TABLE bot_updates (id INTEGER PRIMARY KEY, data TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0) STRICT;`,
+]
+
+export const schemaVersion = (db: DatabaseSync): number => (db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version
+
+export function migrate(db: DatabaseSync, steps: Step[] = MIGRATIONS): void {
+  for (let v = schemaVersion(db); v < steps.length; v++) {
+    db.exec('BEGIN IMMEDIATE')
+    try {
+      const step = steps[v]!
+      if (typeof step === 'string') db.exec(step); else step(db)
+      db.exec(`PRAGMA user_version = ${v + 1}`)
+      db.exec('COMMIT')
+    } catch (e) {
+      db.exec('ROLLBACK')
+      throw e
+    }
+  }
+}
