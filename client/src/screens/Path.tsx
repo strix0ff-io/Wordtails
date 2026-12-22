@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { nodeKind, UNIT_NODES, unitOf } from '../../../shared/economy.ts'
 import { REPAIR_LESSONS } from '../../../shared/days.ts'
 import { isRtlLang } from '../../../shared/i18n/index.ts'
@@ -47,13 +47,16 @@ export function PathScreen() {
   const [said, setSaid] = useState(g)
   const here = useRef<HTMLDivElement>(null)
   // The step to take is always on the screen, wherever in a unit it happens to be.
-  useEffect(() => {
+  // Before the first painting: later it would be seen jumping there.
+  useLayoutEffect(() => {
     const box = here.current?.closest('.scroll')
     if (!here.current || !box) return
     box.scrollTop = 0
-    const low = here.current.getBoundingClientRect().bottom + 24 > box.getBoundingClientRect().bottom
-    // The greeting stays in view as long as the step fits below it.
-    if (low) here.current.scrollIntoView({ block: 'center' })
+    const step = here.current.getBoundingClientRect()
+    const view = box.getBoundingClientRect()
+    // The greeting stays in view as long as the step fits below it. Only the path itself is scrolled:
+    // scrollIntoView would also move the whole app while a sheet is still rising from below.
+    if (step.bottom + 24 > view.bottom) box.scrollTop = (step.top + step.bottom - view.top - view.bottom) / 2
   }, [c?.id, c?.pathPos])
   const [past, setPast] = useState(false)
   useEffect(() => setPast(false), [c?.id])

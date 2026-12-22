@@ -41,14 +41,17 @@ describe('in a browser', { skip: !chromium && 'no browser found, see CHROMIUM in
         await setPath(pos)
         await d.page.reload({ waitUntil: 'load' })
         await d.page.waitForSelector('.start-tag')
-        await sleep(60)
-        const r = await d.page.evaluate(() => {
-          const box = (s: string) => { const e = document.querySelector(s)?.getBoundingClientRect(); return e && { top: e.top, bottom: e.bottom } }
-          return { tag: box('.start-tag'), node: box('.node.now'), bar: box('#continue'), view: box('main.scroll') }
-        })
-        assert.ok(r.tag && r.node && r.view && r.bar, `step ${pos}`)
-        assert.ok(r.tag.top >= r.view.top && r.node.bottom <= r.view.bottom, `step ${pos} at ${height}: ${JSON.stringify(r)}`)
-        assert.ok(r.bar.top >= 0 && r.bar.bottom <= r.view.top + 1, 'the continue button stays above the path')
+        // As soon as the path is there, and still when the font has arrived and has been painted.
+        for (const when of ['at once', 'later']) {
+          if (when === 'later') await d.page.evaluate(async () => { await document.fonts.ready; for (let i = 0; i < 2; i++) await new Promise((r) => requestAnimationFrame(r)) })
+          const r = await d.page.evaluate(() => {
+            const box = (s: string) => { const e = document.querySelector(s)?.getBoundingClientRect(); return e && { top: e.top, bottom: e.bottom } }
+            return { tag: box('.start-tag'), node: box('.node.now'), bar: box('#continue'), view: box('main.scroll') }
+          })
+          assert.ok(r.tag && r.node && r.view && r.bar, `step ${pos}`)
+          assert.ok(r.tag.top >= r.view.top && r.node.bottom <= r.view.bottom, `step ${pos} at ${height}, ${when}: ${JSON.stringify(r)}`)
+          assert.ok(r.bar.top >= 0 && r.bar.bottom <= r.view.top + 1, 'the continue button stays above the path')
+        }
       }
       await d.close()
     }
@@ -59,18 +62,15 @@ describe('in a browser', { skip: !chromium && 'no browser found, see CHROMIUM in
     const d = await Driver.open(b, PORT, 'ui')
     const { page } = d
     await d.tap('#continue')
-    await page.waitForSelector('.lesson-intro, main.lesson')
-    if (await d.has('.lesson-intro')) await page.click('.lesson-intro')
-    for (let i = 0; i < 5; i++) { await page.waitForSelector('main.lesson'); await d.solve((await d.exercise())!.ex, i !== 3); await sleep(150) }
+    await d.skipIntro()
+    for (let i = 0; i < 5; i++) { await page.waitForSelector('main.lesson'); await d.solve((await d.exercise())!.ex, i !== 3) }
     const at = await page.$eval('main.lesson', (e) => (e as HTMLElement).dataset.id)
     const lesson = d.current
     // The app is closed without a word.
     await page.reload({ waitUntil: 'load' })
     await page.waitForSelector('#resume')
     await d.tap('#resume')
-    await page.waitForSelector('.lesson-intro, main.lesson')
-    if (await d.has('.lesson-intro')) await page.click('.lesson-intro')
-    await page.waitForSelector('main.lesson')
+    await d.skipIntro()
     assert.equal(await page.$eval('main.lesson', (e) => (e as HTMLElement).dataset.id), at)
     d.current = lesson
     const pages = await d.play()
@@ -81,15 +81,14 @@ describe('in a browser', { skip: !chromium && 'no browser found, see CHROMIUM in
 
     const xp = s.xp
     await d.tap('#continue')
-    await page.waitForSelector('.lesson-intro, main.lesson')
-    if (await d.has('.lesson-intro')) await page.click('.lesson-intro')
-    for (let i = 0; i < 5; i++) { await page.waitForSelector('main.lesson'); await d.solve((await d.exercise())!.ex, true); await sleep(150) }
+    await d.skipIntro()
+    for (let i = 0; i < 5; i++) { await page.waitForSelector('main.lesson'); await d.solve((await d.exercise())!.ex, true) }
     const known = s.course.known
-    await d.tap('#quit'); await sleep(300); await d.tap('#leave'); await sleep(300)
+    await d.tap('#quit'); await d.tap('#leave'); await page.waitForSelector('#continue')
     assert.match(await page.$eval('#continue', (e) => (e as HTMLElement).innerText), /\d+ из \d+/)
     await page.reload({ waitUntil: 'load' })
     await page.waitForSelector('#drop-lesson')
-    await d.tap('#drop-lesson'); await sleep(900)
+    await d.tap('#drop-lesson'); await page.waitForSelector('.toast .ok')
     s = await (await fetch(`http://localhost:${PORT}/api/state`, { headers })).json() as typeof s
     assert.equal(s.xp, xp)
     assert.ok(s.course.known >= known)
@@ -102,11 +101,11 @@ describe('in a browser', { skip: !chromium && 'no browser found, see CHROMIUM in
     const d = await Driver.open(b, PORT, 'ui', { width: 360, height: 640 })
     const value = (sel: string) => d.page.$eval(sel, (e) => (e as HTMLInputElement).value)
     const until = (tr: string) => d.page.waitForFunction((x) => (document.querySelector('#add-tr') as HTMLInputElement).value === x, { timeout: 25_000 }, tr)
-    const open = async () => { await d.tap('#tab-path'); await d.tap('#fab-add'); await sleep(300) }
+    const open = async () => { await d.tap('#tab-path'); await d.tap('#fab-add'); await d.page.waitForSelector('#add-term') }
     // These words are part of the app, so the test needs no service.
     await open()
     await d.type('#add-term', 'noche'); await until('ночь')
-    await d.page.reload({ waitUntil: 'load' }); await sleep(500); await open()
+    await d.page.reload({ waitUntil: 'load' }); await open()
     assert.equal(await value('#add-term'), 'noche')
     let lost = 1
     d.blocked = (u) => u.includes('/suggest?') && lost-- > 0
@@ -128,14 +127,13 @@ describe('in a browser', { skip: !chromium && 'no browser found, see CHROMIUM in
   /** Begins a lesson and answers until the last exercise has been judged, without going on. */
   const toTheEnd = async (d: Driver) => {
     await d.tap('#continue')
-    await d.page.waitForSelector('.lesson-intro, main.lesson')
-    if (await d.has('.lesson-intro')) await d.page.click('.lesson-intro')
+    await d.skipIntro()
     const over = () => d.page.evaluate(() => { const p = JSON.parse(localStorage.getItem('open-progress:1') ?? 'null'), l = JSON.parse(localStorage.getItem('open-lesson:1') ?? 'null'); return !!p && !!l && p.pos >= l.exercises.length + p.again.length })
-    const tap = d.tap.bind(d)
-    d.tap = async (sel) => { if (sel === '#next' && await over()) return; await tap(sel) }
-    for (let i = 0; i < 60 && !await over(); i++) { await d.page.waitForSelector('main.lesson'); const cur = await d.exercise(); if (cur) await d.solve(cur.ex, true); await sleep(120) }
+    const next = d.next.bind(d)
+    d.next = async (sel) => { if (sel !== '#got-it' && await over()) return; await next(sel) }
+    for (let i = 0; i < 60 && !await over(); i++) { await d.page.waitForSelector('main.lesson'); const cur = await d.exercise(); if (cur) await d.solve(cur.ex, true) }
     assert.ok(await over())
-    d.tap = tap
+    d.next = next
   }
 
   test('a lesson closed right after its last answer is counted and does not hang', async () => {
@@ -169,7 +167,7 @@ describe('in a browser', { skip: !chromium && 'no browser found, see CHROMIUM in
     await d.page.reload({ waitUntil: 'load' })
     await toTheEnd(d)
     await d.tap('#next')
-    for (let i = 0; i < 4 && !await d.has('#one-more'); i++) { await d.page.waitForSelector('#results-next'); await sleep(300); if (!await d.has('#one-more')) await d.tap('#results-next') }
+    for (let i = 0; i < 4 && !await d.has('#one-more'); i++) { await d.page.waitForSelector('#results-next'); if (!await d.has('#one-more')) await d.turnPage() }
     await d.tap('#one-more')
     await d.page.waitForSelector('#open-chest', { timeout: 6000 })
     assert.deepEqual(d.problems, [])
@@ -179,7 +177,7 @@ describe('in a browser', { skip: !chromium && 'no browser found, see CHROMIUM in
 
   test('what does not fit into one go stays in the list', async () => {
     const d = await Driver.open(b, PORT, 'ui')
-    await d.tap('#fab-add'); await sleep(300); await d.tap('#add-list')
+    await d.tap('#fab-add'); await d.tap('#add-list')
     await d.type('#add-text', Array.from({ length: 520 }, (_, i) => `palabra${i} - слово${i}`).join('\n'))
     await d.tap('#add-list-save')
     await d.page.waitForFunction(() => { const v = (document.querySelector('#add-text') as HTMLTextAreaElement | null)?.value; return v !== undefined && v.split('\n').length === 20 }, { timeout: 15_000 })
@@ -198,16 +196,18 @@ describe('in a browser', { skip: !chromium && 'no browser found, see CHROMIUM in
     await page.reload({ waitUntil: 'load' })
     await page.waitForSelector('.tabbar')
     assert.deepEqual([...new Set(asked)], ['en'])
-    const choose = async (l: string) => { await d.tap('#tab-me'); await sleep(200); await d.tap('#open-settings'); await sleep(300); await d.tap('#ui-lang'); await sleep(300); await d.tap(`#ui-${l}`); await sleep(900) }
+    const choose = async (l: string) => { await d.tap('#tab-me'); await d.tap('#open-settings'); await d.tap('#ui-lang'); await d.tap(`#ui-${l}`) }
     const at = () => page.evaluate(() => [document.documentElement.lang, document.documentElement.dir, document.querySelector('.sheet-head h2')?.textContent])
 
     d.blocked = (u) => /assets\/de-/.test(u)
     await page.setCacheEnabled(false)
     await choose('de')
+    await page.waitForSelector('.toast')
     assert.deepEqual(await at(), ['en', 'ltr', 'Settings'])
     assert.match(await page.$eval('.toasts', (e) => (e as HTMLElement).innerText), /didn't load/)
     d.blocked = () => false
-    await d.tap('#ui-lang'); await sleep(300); await d.tap('#ui-de'); await sleep(900)
+    await d.tap('#ui-lang'); await d.tap('#ui-de')
+    await page.waitForFunction(() => document.documentElement.lang === 'de')
     assert.deepEqual(await at(), ['de', 'ltr', 'Einstellungen'])
 
     // The next visit starts with the language that was chosen, whatever Telegram says.
@@ -223,13 +223,14 @@ describe('in a browser', { skip: !chromium && 'no browser found, see CHROMIUM in
     const { course } = (await post('courses', { lang: 'ja', base: 'fr' })) as unknown as { course: { id: number } }
     await post(`courses/${course.id}/words`, { words: [['ねこ', 'chat'], ['学校', 'école'], ['水', 'eau'], ['犬', 'chien']].map(([term, tr]) => ({ term, translations: [tr] })) })
     const d = await Driver.open(b, PORT, 'ui', { width: 360, height: 700 })
-    await d.tap('#tab-path'); await d.tap('#fab-add'); await sleep(300)
+    await d.tap('#tab-path'); await d.tap('#fab-add'); await d.page.waitForSelector('#add-term')
     const press = (extra: object) => d.page.evaluate((x) => { const e = document.querySelector<HTMLInputElement>('#add-term')!; e.focus(); e.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ...x })); return document.activeElement?.id }, extra)
     assert.equal(await press({ isComposing: true }), 'add-term')
     assert.equal(await press({ keyCode: 229 }), 'add-term')
     assert.equal(await press({}), 'add-tr')
     await d.page.reload({ waitUntil: 'load' }); await d.tap('#tab-words')
-    for (const q of ['ネコ', 'ecole', 'EAU']) { await d.type('#word-search', q); await sleep(120); assert.equal(await d.page.$$eval('.word-row', (l) => l.length), 1, q) }
+    await d.page.waitForFunction(() => document.querySelectorAll('.word-row').length === 4)
+    for (const [q, term] of [['ネコ', 'ねこ'], ['ecole', '学校'], ['EAU', '水']] as const) { await d.type('#word-search', q); const rows = await d.page.$$eval('.word-row', (l) => l.map((e) => (e as HTMLElement).innerText)); assert.ok(rows.length === 1 && rows[0]!.includes(term), `${q}: ${rows.join()}`) }
     await post(`courses/${course.id}/delete`, {}).catch(() => undefined)
     await d.close()
   })
@@ -262,14 +263,15 @@ describe('in a browser', { skip: !chromium && 'no browser found, see CHROMIUM in
 
   test('languages are found by their name here, at home and in English, with or without accents', async () => {
     const d = await Driver.open(b, PORT, 'ui', { lang: 'es', user: 9 })
-    await d.tap('#begin'); await sleep(250)
+    await d.tap('#begin')
     const find = async (q: string) => { await d.type('#lang-search', q); await sleep(80); return d.page.$$eval('.lang-row', (l) => l.map((e) => (e as HTMLElement).dataset.lang)) }
     for (const [q, code] of [['aleman', 'de'], ['ALEMÁN', 'de'], ['deutsch', 'de'], ['german', 'de'], ['日本', 'ja'], ['العربية', 'ar'], ['русский', 'ru'], ['turkce', 'tr']] as const) assert.ok((await find(q)).includes(code), q)
     await d.type('#lang-search', '')
     // Whoever is addressed in Spanish learns from Spanish, unless somebody says otherwise.
     assert.equal(await d.page.$eval('#base-lang', (e) => (e as HTMLElement).innerText.trim()), 'Español')
     assert.ok(!(await find('')).includes('es'))
-    await d.tap('#base-lang'); await sleep(300); await d.tap('#base-fr'); await sleep(300)
+    await d.tap('#base-lang'); await d.tap('#base-fr')
+    await d.page.waitForFunction(() => /Fran/.test(document.querySelector<HTMLElement>('#base-lang')?.innerText ?? ''))
     assert.ok((await find('')).includes('es') && !(await find('')).includes('fr'))
     await d.close()
   })

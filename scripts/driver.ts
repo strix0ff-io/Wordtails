@@ -3,7 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 // Plays the app the way a person would: by tapping and typing in a phone-sized browser.
-import type { Browser, Page } from 'puppeteer-core'
+import type { Browser, ElementHandle, Page } from 'puppeteer-core'
 import { spawn, type ChildProcess } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -43,6 +43,8 @@ export class Driver {
     page.on('request', (r) => void (r.url().startsWith('https://telegram.org') || d.blocked(r.url()) ? r.abort() : r.continue()))
     page.on('pageerror', (e) => d.problems.push(`page error: ${String(e)}`))
     page.on('console', (m) => { if (m.type() === 'error' && !/telegram|ERR_|404|429/.test(m.text())) d.problems.push(`console: ${m.text()}`) })
+    // Until its answer has been read, a new lesson on the screen is not taken for the last one.
+    page.on('request', (r) => { if (r.method() === 'POST' && /\/(lesson|trial)$/.test(r.url())) d.current = null })
     page.on('response', (r) => { if (/\/(lesson|trial)$/.test(r.url()) && r.ok()) void r.json().then((x: { lesson: Lesson }) => { d.lessons.set(x.lesson.id, x.lesson); d.current = x.lesson }).catch(() => undefined) })
     await o.before?.(page)
     await page.goto(`http://localhost:${port}/?dev=${o.user ?? 1}&lang=${o.lang ?? 'ru'}`, { waitUntil: 'load' })
@@ -52,11 +54,36 @@ export class Driver {
   }
   async shot(name: string) { await this.page.screenshot({ path: path.join(SHOTS, `${this.prefix}-${name}.png`) as `${string}.png` }); await this.layout(name) }
   has = async (sel: string) => (await this.page.$(sel)) !== null
+  /** Taps what a person could tap: it is there, not disabled, and has come to rest. */
   async tap(sel: string) {
-    const el = await this.page.waitForSelector(sel, { timeout: 8000 })
-    await el!.evaluate((e) => e.scrollIntoView({ block: 'center' }))
-    await el!.click()
+    const el = await this.page.waitForFunction((s) => {
+      const e = document.querySelector(s)
+      if (!e || e.matches(':disabled')) return null
+      // A sheet that is still rising carries its buttons along. What moves forever is not waited for.
+      for (let p: Element | null = e; p; p = p.parentElement) if (p.getAnimations().some((a) => a.playState === 'running' && a.effect?.getComputedTiming().endTime !== Infinity)) return null
+      e.scrollIntoView({ block: 'center' })
+      return e
+    }, { timeout: 8000 }, sel).catch((e: unknown) => { throw new Error(`${sel} cannot be tapped`, { cause: e }) })
+    await (el as ElementHandle<Element>).click()
     await sleep(90)
+  }
+  /** Begins the exercises. The greeting before them also goes away by itself, at any moment. */
+  async skipIntro() {
+    await this.page.waitForSelector('.lesson-intro, main.lesson', { timeout: 15_000 })
+    await this.page.evaluate(() => document.querySelector<HTMLElement>('.lesson-intro')?.click())
+    await this.page.waitForSelector('main.lesson')
+  }
+  /** Leaves the exercise and waits until it is gone, so that it is not solved a second time. */
+  async next(sel = '#next') {
+    const was = await this.page.$eval('main.lesson', (e) => `${(e as HTMLElement).dataset.id} ${(e as HTMLElement).dataset.attempt}`)
+    await this.tap(sel)
+    await this.page.waitForFunction((x) => { const e = document.querySelector<HTMLElement>('main.lesson'); return !e || `${e.dataset.id} ${e.dataset.attempt}` !== x }, { timeout: 8000 }, was)
+  }
+  /** Turns a page of the summary and waits until it is gone. */
+  async turnPage() {
+    const was = await this.page.$eval('main.results', (e) => (e as HTMLElement).dataset.page)
+    await this.tap('#results-next')
+    await this.page.waitForFunction((x) => document.querySelector<HTMLElement>('main.results')?.dataset.page !== x, { timeout: 8000 }, was)
   }
   async type(sel: string, text: string) {
     await this.page.waitForSelector(sel)
@@ -146,6 +173,7 @@ export class Driver {
   async exercise(): Promise<{ ex: Exercise; attempt: number } | null> {
     const info = await this.page.$eval('main.lesson', (e) => ({ id: (e as HTMLElement).dataset.id!, type: (e as HTMLElement).dataset.ex!, attempt: Number((e as HTMLElement).dataset.attempt) })).catch(() => null)
     if (!info) return null
+    for (let i = 0; i < 400 && !this.current; i++) await sleep(20)
     const ex = this.current!.exercises.find((x) => x.id === info.id)!
     return { ex: info.type === ex.type ? ex : ({ ...ex, type: info.type } as Exercise), attempt: info.attempt }
   }
@@ -160,7 +188,7 @@ export class Driver {
     }
     if (ex.type !== 'match' && ex.type !== 'speed') await note('ask')
     switch (ex.type) {
-      case 'intro': await this.tap('#got-it'); return
+      case 'intro': await this.next('#got-it'); return
       case 'trueFalse': await this.tap(ex.truth === right ? '#yes' : '#no'); break
       case 'chooseTr': case 'chooseTerm': case 'listenChoose': case 'gap': {
         const i = right ? ex.correct : (ex.correct + 1) % ex.options.length
@@ -213,7 +241,7 @@ export class Driver {
     const good = await this.has('.feedback.good')
     if (good !== right) this.problems.push(`${ex.type}: expected ${right ? 'right' : 'wrong'}, the app says ${good ? 'right' : 'wrong'}`)
     await note(right ? 'right' : 'wrong')
-    await this.tap('#next')
+    await this.next()
   }
 
   /** Plays to the end and returns the pages of the summary. `answer` picks right or wrong for each first attempt. */
@@ -235,7 +263,7 @@ export class Driver {
       pages.push(name)
       await sleep(1300)
       if (shots) await this.shot(`result-${pages.length}-${name}`)
-      await this.tap('#results-next')
+      await this.turnPage()
       await sleep(350)
     }
     for (let guard = 0; guard < 8 && await this.has('main.scene'); guard++) {
