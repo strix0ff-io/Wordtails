@@ -17,7 +17,8 @@ const STATUS = path.join(DATA, 'runtime.json')
 const LOG = path.join(DATA, 'app.log')
 fs.mkdirSync(DATA, { recursive: true })
 
-const state = { supervisor: process.pid, port: PORT, app: null as number | null, tunnel: null as number | null, url: null as string | null, urlSince: null as string | null, startedAt: new Date().toISOString(), restarts: { app: 0, tunnel: 0 } }
+const DNS_WAIT = 30 * 60_000
+const state = { supervisor: process.pid, port: PORT, app: null as number | null, tunnel: null as number | null, url: null as string | null, urlSince: null as string | null, dnsSince: null as number | null, startedAt: new Date().toISOString(), restarts: { app: 0, tunnel: 0 } }
 const save = () => {
   try { fs.writeFileSync(STATUS + '.tmp', JSON.stringify(state, null, 2)); replaceFile(STATUS + '.tmp', STATUS) } catch (e) { console.error(e) }
 }
@@ -29,6 +30,7 @@ const log = (who: string, text: string) => {
 }
 
 let stopping = false
+let readyUrl: string | null = null
 const children: Record<'app' | 'tunnel', ChildProcess | null> = { app: null, tunnel: null }
 const wait = { app: 1, tunnel: 2 }
 
@@ -38,7 +40,7 @@ function run(name: 'app' | 'tunnel', cmd: string, args: string[], onLine?: (line
   children[name] = child
   state[name] = child.pid ?? null
   save()
-  const read = (d: Buffer) => { const s = d.toString(); log(name, s); onLine?.(s) }
+  const read = (d: Buffer) => { const s = d.toString(); log(name, s); if (children[name] === child) onLine?.(s) }
   child.stdin?.on('error', () => undefined)
   child.stdout!.on('data', read)
   child.stderr!.on('data', read)
@@ -48,7 +50,7 @@ function run(name: 'app' | 'tunnel', cmd: string, args: string[], onLine?: (line
     over = true
     children[name] = null
     state[name] = null
-    if (name === 'tunnel') { state.url = null; state.urlSince = null }
+    if (name === 'tunnel') { state.url = null; state.urlSince = null; state.dnsSince = null; readyUrl = null; tunnelFails = 0 }
     save()
     if (stopping) return
     // Quick crashes back off, so that a lasting problem does not turn into a busy loop.
@@ -67,33 +69,67 @@ const start = {
     let seen = ''
     let found = false
     run('tunnel', path.join(ROOT, tunnelFile(process.platform)), ['tunnel', '--no-autoupdate', '--protocol', 'http2', '--url', `http://127.0.0.1:${PORT}`], (s) => {
-      if (found) return
+      if (found && readyUrl) return
       seen = (seen + s).slice(-4000)
+      // cloudflared chooses a free loopback port and may report it after the public URL.
+      const metrics = /Starting metrics server on (127\.0\.0\.1:\d+)\/metrics/.exec(seen)
+      if (metrics) readyUrl = `http://${metrics[1]}/ready`
+      if (found) return
       const m = /https:\/\/(?!api\.)[a-z0-9-]+\.trycloudflare\.com/.exec(seen)
       if (m) { found = true; void publish(m[0], children.tunnel) }
     })
   },
 }
 
-const alive = async (url: string, ms: number) => {
-  try { return (await fetch(url + '/healthz', { signal: AbortSignal.timeout(ms) })).ok } catch { return false }
+async function probe(url: string, ms: number): Promise<'ok' | 'dns' | 'failed'> {
+  try {
+    const response = await fetch(url + '/healthz', { signal: AbortSignal.timeout(ms) })
+    if (response.ok) return 'ok'
+    // The edge can still report Origin DNS error after the local resolver has an address.
+    if (response.status !== 530 || !/\b1016\b|Origin DNS error/i.test(await response.text())) return 'failed'
+  } catch (e) {
+    const code = ((e as Error).cause as NodeJS.ErrnoException | undefined)?.code
+    if (code !== 'ENOTFOUND' && code !== 'EAI_AGAIN' && code !== 'ENODATA') return 'failed'
+  }
+  // An unpublished name alone says nothing about the connector's link to Cloudflare.
+  if (!readyUrl) return 'failed'
+  try {
+    const ready = await fetch(readyUrl, { signal: AbortSignal.timeout(2000), redirect: 'error' })
+    return ready.ok && (await ready.json()).readyConnections > 0 ? 'dns' : 'failed'
+  } catch { return 'failed' }
+}
+
+function waitingForDns(waiting: boolean) {
+  if (waiting === (state.dnsSince !== null)) return
+  state.dnsSince = waiting ? Date.now() : null
+  if (waiting) log('supervisor', 'tunnel connected, waiting up to 30 minutes for Cloudflare DNS')
+  save()
 }
 
 /** The address is handed out only once it answers; until then Telegram would show an error page. */
 async function publish(url: string, owner: ChildProcess | null) {
+  const deadline = Date.now() + DNS_WAIT
   // Asking too early makes the resolver remember for a minute that the name does not exist.
   await new Promise((r) => setTimeout(r, 10_000))
-  for (let i = 0; i < 60 && children.tunnel === owner && !stopping; i++) {
-    if (await alive(url, 5000)) {
+  let failures = 0
+  while (failures < 60 && Date.now() < deadline && children.tunnel === owner && !stopping) {
+    const result = await probe(url, Math.max(1, Math.min(5000, deadline - Date.now())))
+    if (children.tunnel !== owner || stopping) return
+    waitingForDns(result === 'dns')
+    if (result === 'ok') {
       state.url = url
       state.urlSince = new Date().toISOString()
       save()
       log('supervisor', `public address: ${url}`)
       return
     }
-    await new Promise((r) => setTimeout(r, 2000))
+    failures = result === 'dns' ? 0 : failures + 1
+    await new Promise((r) => setTimeout(r, Math.min(result === 'dns' ? 5000 : 2000, deadline - Date.now())))
   }
-  if (children.tunnel === owner && !stopping) { log('supervisor', `${url} never answered`); owner?.kill() }
+  if (children.tunnel === owner && !stopping) {
+    log('supervisor', state.dnsSince !== null ? 'Cloudflare DNS did not resolve within 30 minutes' : `${url} never answered`)
+    owner?.kill()
+  }
 }
 
 // A process can hang without exiting, and a quick tunnel can lose its address for good.
@@ -101,15 +137,24 @@ let appFails = 0
 let tunnelFails = 0
 setInterval(async () => {
   if (stopping) return
-  const local = await alive(`http://127.0.0.1:${PORT}`, 5000)
+  const local = await probe(`http://127.0.0.1:${PORT}`, 5000) === 'ok'
   appFails = local || !children.app ? 0 : appFails + 1
   if (appFails >= 3) { log('supervisor', 'app does not answer'); appFails = 0; children.app?.kill('SIGKILL') }
   if (!local || !state.url) { tunnelFails = 0; return }
-  if (await alive(state.url, 10_000)) { tunnelFails = 0; return }
+  const owner = children.tunnel
+  const result = await probe(state.url, 10_000)
+  if (children.tunnel !== owner || stopping) return
+  waitingForDns(result === 'dns')
+  if (result === 'ok' || (state.dnsSince !== null && Date.now() - state.dnsSince < DNS_WAIT)) { tunnelFails = 0; return }
   // Without internet a new tunnel would not help.
   const online = await fetch('https://api.telegram.org', { signal: AbortSignal.timeout(8000) }).then(() => true, () => false)
+  if (children.tunnel !== owner || stopping) return
   tunnelFails = online ? tunnelFails + 1 : 0
-  if (tunnelFails >= 4) { log('supervisor', 'public address stopped answering, opening a new tunnel'); tunnelFails = 0; children.tunnel?.kill() }
+  if (online && (state.dnsSince !== null || tunnelFails >= 4)) {
+    log('supervisor', 'public address stopped answering, opening a new tunnel')
+    tunnelFails = 0
+    owner?.kill()
+  }
 }, 20_000)
 
 const stop = () => {

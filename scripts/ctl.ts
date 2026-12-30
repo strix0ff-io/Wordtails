@@ -23,7 +23,7 @@ const PORT = Number(process.env.PORT ?? 8787)
 const CLOUDFLARED = path.join(ROOT, tunnelFile(SYSTEM))
 const SUPERVISOR = path.join(ROOT, 'scripts', 'supervisor.ts')
 
-interface Runtime { supervisor: number; port?: number; app: number | null; tunnel: number | null; url: string | null; urlSince: string | null; startedAt: string; restarts: { app: number; tunnel: number } }
+interface Runtime { supervisor: number; port?: number; app: number | null; tunnel: number | null; url: string | null; urlSince: string | null; dnsSince?: number | null; startedAt: string; restarts: { app: number; tunnel: number } }
 const runtime = (): Runtime | null => { try { return JSON.parse(fs.readFileSync(STATUS, 'utf8')) as Runtime } catch { return null } }
 /**
  * Whether the supervisor of this folder runs. On Linux its number is in the file, but that may belong
@@ -215,12 +215,14 @@ async function status() {
   const report = health()
   const telegram = help ? null : botTrouble(report)
   // Without the server no address is handed out, whatever the tunnel does.
-  const blocked = local && !r.url && (r.restarts.tunnel > 1 || Date.now() - Date.parse(r.startedAt) > 85_000)
+  const dns = local && !pub && r.dnsSince != null
+  const blocked = local && !r.url && !dns && (r.restarts.tunnel > 1 || Date.now() - Date.parse(r.startedAt) > 85_000)
   console.log(`${help || telegram ? 'Server:        ' : 'Server and bot:'}    ${local ? 'working' : 'not responding'} (pid ${r.app ?? '-'}, restarts: ${r.restarts.app})`)
   if (help) console.log(`Bot:               waiting, ${help}. No restart needed`)
   if (telegram) console.log(`Bot:               ${telegram}`)
-  console.log(`Tunnel:            ${pub ? 'working' : r.url ? 'not responding' : blocked ? 'not open' : 'startup in progress'} (pid ${r.tunnel ?? '-'}, restarts: ${r.restarts.tunnel})`)
+  console.log(`Tunnel:            ${pub ? 'working' : dns ? 'waiting for Cloudflare DNS' : r.url ? 'not responding' : blocked ? 'not open' : 'startup in progress'} (pid ${r.tunnel ?? '-'}, restarts: ${r.restarts.tunnel})`)
   console.log(`Address:           ${r.url ?? 'not assigned yet'}`)
+  if (dns) console.log('The tunnel is connected. The app waits up to 30 minutes for DNS in the background. Check with "npm run status".')
   if (blocked) console.log(`The tunnel could not be opened so far, so Telegram cannot show the app. ${BLOCKED}. The app keeps trying, "npm run status" shows when it has worked.`)
   if (!local) console.log('The server does not answer. The reason is in data/app.log.')
   console.log(`Started:           ${new Date(r.startedAt).toLocaleString('en-GB')}`)
