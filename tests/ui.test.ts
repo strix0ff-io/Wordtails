@@ -16,6 +16,8 @@ import { UNIT_NODES } from '../shared/economy.ts'
 const PORT = 8861
 // The slowest test takes about 35 seconds and all of them about two and a half minutes.
 const LIMIT = 3 * 60_000
+// The build, the server and the two minutes that the browser has to start.
+const START_LIMIT = 4 * 60_000
 const ALL = 10 * 60_000
 const chromium = !!BROWSER && fs.existsSync(BROWSER)
 const headers = { authorization: 'dev 1 ru', 'content-type': 'application/json', 'x-timezone': 'Europe/Berlin' }
@@ -33,7 +35,7 @@ describe('in a browser', { skip: !chromium && 'no browser found, see CHROMIUM in
     const { course } = (await post('courses', { lang: 'es', base: 'ru' })) as unknown as { course: { id: number } }
     await post(`courses/${course.id}/words`, { words: [['perro', 'собака'], ['gato', 'кот'], ['casa', 'дом'], ['sol', 'солнце'], ['mesa', 'стол'], ['llave', 'ключ']].map(([term, tr]) => ({ term, translations: [tr] })) })
     await post('settings', { onboarded: true, goal: 20 })
-  }, { timeout: LIMIT })
+  }, { timeout: START_LIMIT })
   // A test that ran out of time goes on in the background, and the next ones would wait for the same frozen browser.
   afterEach((t) => { if (t.signal.aborted) kill.abort() })
   // After a failed start there may be no browser, but there is a server, and it would keep this process alive.

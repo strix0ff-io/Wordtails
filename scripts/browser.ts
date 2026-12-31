@@ -15,9 +15,21 @@ fs.mkdirSync(SHOTS, { recursive: true })
 /** The browser of this computer, or undefined. */
 export const BROWSER = browser(process.platform, process.env)
 
+/** The first start on a fresh machine can take long. */
+const START = 2 * 60_000
+
 /** With `signals` Ctrl+C ends the browser and this program at once, without any "finally". `kill` ends only the browser, by force. */
-export const launch = (signals = true, kill?: AbortSignal): Promise<Browser> =>
-  puppeteer.launch({ executablePath: BROWSER ?? 'chromium', args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required', '--hide-scrollbars'], handleSIGINT: signals, handleSIGTERM: signals, signal: kill })
+export async function launch(signals = true, kill?: AbortSignal): Promise<Browser> {
+  // Puppeteer tells what the browser has printed only if the browser ends, and not if its own time is up. So the browser is ended first.
+  const late = new AbortController()
+  const timer = setTimeout(() => late.abort(), START)
+  try {
+    return await puppeteer.launch({ executablePath: BROWSER ?? 'chromium', args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required', '--hide-scrollbars'], handleSIGINT: signals, handleSIGTERM: signals, timeout: START + 10_000, signal: AbortSignal.any(kill ? [kill, late.signal] : [late.signal]) })
+  } catch (e) {
+    if (late.signal.aborted) throw new Error(`The browser did not start within ${START / 1000} seconds and was ended`, { cause: e })
+    throw e
+  } finally { clearTimeout(timer) }
+}
 
 export async function gallery(): Promise<{ url: string; close: () => Promise<void> }> {
   const { createServer } = await import('vite')
