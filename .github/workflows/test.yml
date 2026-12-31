@@ -34,7 +34,9 @@ jobs:
         run: npm run typecheck
       - name: Build
         run: npm run build
+      # Normally up to 4.5 minutes. Ends before the job does, so that the next step still runs.
       - name: Test
+        timeout-minutes: 15
         run: npm test
       # Also when a test has failed: the two say different things.
       - name: Start, status and stop

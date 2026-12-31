@@ -7,34 +7,45 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
-import { after, before, describe, test } from 'node:test'
+import { after, afterEach, before, describe, test } from 'node:test'
 import type { Browser } from 'puppeteer-core'
 import { devServer, Driver, launch, sleep } from '../scripts/driver.ts'
 import { BROWSER, ROOT } from '../scripts/browser.ts'
 import { UNIT_NODES } from '../shared/economy.ts'
 
 const PORT = 8861
+// The slowest test takes about 35 seconds and all of them about two and a half minutes.
+const LIMIT = 3 * 60_000
+const ALL = 10 * 60_000
 const chromium = !!BROWSER && fs.existsSync(BROWSER)
 const headers = { authorization: 'dev 1 ru', 'content-type': 'application/json', 'x-timezone': 'Europe/Berlin' }
 const post = async (p: string, body: unknown) => (await fetch(`http://localhost:${PORT}/api/${p}`, { method: 'POST', headers, body: JSON.stringify(body) })).json() as Promise<Record<string, never>>
 
-describe('in a browser', { skip: !chromium && 'no browser found, see CHROMIUM in docs/CONFIGURATION.md' }, () => {
+describe('in a browser', { skip: !chromium && 'no browser found, see CHROMIUM in docs/CONFIGURATION.md', timeout: ALL }, () => {
   let b: Browser
-  let srv: { stop: () => void }
+  let srv: { stop: () => void } | undefined
+  /** Kills the browser, even one that no longer answers or is still starting. */
+  const kill = new AbortController()
   before(async () => {
     execFileSync(process.execPath, [path.join(ROOT, 'node_modules/vite/bin/vite.js'), 'build', '--logLevel', 'error'], { cwd: ROOT })
     srv = await devServer(PORT)
-    b = await launch()
+    b = await launch(true, kill.signal)
     const { course } = (await post('courses', { lang: 'es', base: 'ru' })) as unknown as { course: { id: number } }
     await post(`courses/${course.id}/words`, { words: [['perro', 'собака'], ['gato', 'кот'], ['casa', 'дом'], ['sol', 'солнце'], ['mesa', 'стол'], ['llave', 'ключ']].map(([term, tr]) => ({ term, translations: [tr] })) })
     await post('settings', { onboarded: true, goal: 20 })
-  })
-  after(async () => { await b.close(); srv.stop() })
+  }, { timeout: LIMIT })
+  // A test that ran out of time goes on in the background, and the next ones would wait for the same frozen browser.
+  afterEach((t) => { if (t.signal.aborted) kill.abort() })
+  // After a failed start there may be no browser, but there is a server, and it would keep this process alive.
+  after(async () => {
+    const late = setTimeout(() => kill.abort(), 15_000)
+    try { await (b as Browser | undefined)?.close() } finally { clearTimeout(late); kill.abort(); srv?.stop() }
+  }, { timeout: 60_000 })
 
   // The server keeps its database locked, so the position is set through an entry that only the test server has.
   const setPath = (pos: number) => fetch(`http://localhost:${PORT}/api/dev/path`, { headers: { ...headers, 'x-dev-path': String(pos) } })
 
-  test('the current step of the path is on the screen at every position', async () => {
+  test('the current step of the path is on the screen at every position', { timeout: LIMIT }, async () => {
     for (const height of [640, 780]) {
       const d = await Driver.open(b, PORT, 'ui', { width: 360, height })
       for (let pos = 0; pos < UNIT_NODES.length * 3; pos++) {
@@ -58,7 +69,7 @@ describe('in a browser', { skip: !chromium && 'no browser found, see CHROMIUM in
     await setPath(0)
   })
 
-  test('an interrupted lesson continues from the same exercise, and giving it up counts the answers', async () => {
+  test('an interrupted lesson continues from the same exercise, and giving it up counts the answers', { timeout: LIMIT }, async () => {
     const d = await Driver.open(b, PORT, 'ui')
     const { page } = d
     await d.tap('#continue')
@@ -97,7 +108,7 @@ describe('in a browser', { skip: !chromium && 'no browser found, see CHROMIUM in
     await d.close()
   })
 
-  test('the form: a restored draft follows the word, a lost request is repeated, a failure can be tried again', async () => {
+  test('the form: a restored draft follows the word, a lost request is repeated, a failure can be tried again', { timeout: LIMIT }, async () => {
     const d = await Driver.open(b, PORT, 'ui', { width: 360, height: 640 })
     const value = (sel: string) => d.page.$eval(sel, (e) => (e as HTMLInputElement).value)
     const until = (tr: string) => d.page.waitForFunction((x) => (document.querySelector('#add-tr') as HTMLInputElement).value === x, { timeout: 25_000 }, tr)
@@ -136,7 +147,7 @@ describe('in a browser', { skip: !chromium && 'no browser found, see CHROMIUM in
     d.next = next
   }
 
-  test('a lesson closed right after its last answer is counted and does not hang', async () => {
+  test('a lesson closed right after its last answer is counted and does not hang', { timeout: LIMIT }, async () => {
     const d = await Driver.open(b, PORT, 'ui')
     const xp = async () => (await (await fetch(`http://localhost:${PORT}/api/state`, { headers })).json() as { xp: number }).xp
     const before = await xp()
@@ -149,7 +160,7 @@ describe('in a browser', { skip: !chromium && 'no browser found, see CHROMIUM in
     await d.close()
   })
 
-  test('a lesson whose course was deleted on another phone ends with a word and not in a dead end', async () => {
+  test('a lesson whose course was deleted on another phone ends with a word and not in a dead end', { timeout: LIMIT }, async () => {
     const d = await Driver.open(b, PORT, 'ui')
     const { id } = (await (await fetch(`http://localhost:${PORT}/api/state`, { headers })).json() as { course: { id: number } }).course
     await toTheEnd(d)
@@ -161,7 +172,7 @@ describe('in a browser', { skip: !chromium && 'no browser found, see CHROMIUM in
     await d.close()
   })
 
-  test('"one more" leads to the chest when that is the next step', async () => {
+  test('"one more" leads to the chest when that is the next step', { timeout: LIMIT }, async () => {
     const d = await Driver.open(b, PORT, 'ui')
     await setPath(2)
     await d.page.reload({ waitUntil: 'load' })
@@ -175,7 +186,7 @@ describe('in a browser', { skip: !chromium && 'no browser found, see CHROMIUM in
     await setPath(0)
   })
 
-  test('what does not fit into one go stays in the list', async () => {
+  test('what does not fit into one go stays in the list', { timeout: LIMIT }, async () => {
     const d = await Driver.open(b, PORT, 'ui')
     await d.tap('#fab-add'); await d.tap('#add-list')
     await d.type('#add-text', Array.from({ length: 520 }, (_, i) => `palabra${i} - слово${i}`).join('\n'))
@@ -187,7 +198,7 @@ describe('in a browser', { skip: !chromium && 'no browser found, see CHROMIUM in
     await d.close()
   })
 
-  test('only one language is loaded, another one when it is chosen, and a failed one can be chosen again', async () => {
+  test('only one language is loaded, another one when it is chosen, and a failed one can be chosen again', { timeout: LIMIT }, async () => {
     await fetch(`http://localhost:${PORT}/api/settings`, { method: 'POST', headers: { ...headers, authorization: 'dev 7 en' }, body: JSON.stringify({ onboarded: true, goal: 20 }) })
     const d = await Driver.open(b, PORT, 'ui', { lang: 'en', user: 7 })
     const { page } = d
@@ -219,7 +230,7 @@ describe('in a browser', { skip: !chromium && 'no browser found, see CHROMIUM in
     await d.close()
   })
 
-  test('Enter that only takes the characters of a Japanese keyboard is no answer, and search forgives kana and accents', async () => {
+  test('Enter that only takes the characters of a Japanese keyboard is no answer, and search forgives kana and accents', { timeout: LIMIT }, async () => {
     const { course } = (await post('courses', { lang: 'ja', base: 'fr' })) as unknown as { course: { id: number } }
     await post(`courses/${course.id}/words`, { words: [['ねこ', 'chat'], ['学校', 'école'], ['水', 'eau'], ['犬', 'chien']].map(([term, tr]) => ({ term, translations: [tr] })) })
     const d = await Driver.open(b, PORT, 'ui', { width: 360, height: 700 })
@@ -235,7 +246,7 @@ describe('in a browser', { skip: !chromium && 'no browser found, see CHROMIUM in
     await d.close()
   })
 
-  test('a German translation is read from left to right in an Arabic app', async () => {
+  test('a German translation is read from left to right in an Arabic app', { timeout: LIMIT }, async () => {
     const own = { ...headers, authorization: 'dev 7 ar' }
     const send = async (p: string, body: unknown) => (await fetch(`http://localhost:${PORT}/api/${p}`, { method: 'POST', headers: own, body: JSON.stringify(body) })).json() as Promise<{ course: { id: number } }>
     const { course } = await send('courses', { lang: 'en', base: 'de' })
@@ -247,7 +258,7 @@ describe('in a browser', { skip: !chromium && 'no browser found, see CHROMIUM in
     await d.close()
   })
 
-  test('without a connection for its texts the app says so and starts later', async () => {
+  test('without a connection for its texts the app says so and starts later', { timeout: LIMIT }, async () => {
     const d = await Driver.open(b, PORT, 'ui', { lang: 'es', user: 8 })
     await d.page.evaluate(() => localStorage.clear())
     await d.page.setCacheEnabled(false)
@@ -261,7 +272,7 @@ describe('in a browser', { skip: !chromium && 'no browser found, see CHROMIUM in
     await d.close()
   })
 
-  test('languages are found by their name here, at home and in English, with or without accents', async () => {
+  test('languages are found by their name here, at home and in English, with or without accents', { timeout: LIMIT }, async () => {
     const d = await Driver.open(b, PORT, 'ui', { lang: 'es', user: 9 })
     await d.tap('#begin')
     const find = async (q: string) => { await d.type('#lang-search', q); await sleep(80); return d.page.$$eval('.lang-row', (l) => l.map((e) => (e as HTMLElement).dataset.lang)) }
