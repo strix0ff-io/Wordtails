@@ -28,11 +28,13 @@ export const POSES: Record<Mood, [string, string]> = {
   think: ['front', 'chin'], cheer: ['hip', 'fist'], worry: ['front', 'front'],
 }
 
-export const isOpen = (pose: string) => pose === 'up' || pose === 'wave' || pose === 'high'
+const isOpen = (pose: string) => pose === 'up' || pose === 'wave' || pose === 'high'
+/** The arm hangs beside the body, and nothing of it comes in front of what is worn around the neck. */
+const isBeside = (pose: string) => pose === 'down' || pose === 'hip' || pose === 'limp'
 
-interface ArmProps { at: Pt; side: 1 | -1; pose: string; sleeve: string; cuff?: string; paw: string; width: number; scale?: number; chin?: Pt; pads?: string; children?: ComponentChildren }
+export interface ArmProps { at: Pt; side: 1 | -1; pose: string; sleeve: string; cuff?: string; paw: string; width: number; scale?: number; chin?: Pt; pads?: string; /** Only the half with the paw. */ fore?: boolean }
 /** A sleeve drawn as one thick stroke with a mitten paw, so that every pose shares the same arm. */
-export function Arm({ at: [x, y], side, pose, sleeve, cuff, paw, width, scale = 1, chin, pads }: ArmProps) {
+function Arm({ at: [x, y], side, pose, sleeve, cuff, paw, width, scale = 1, chin, pads, fore }: ArmProps) {
   let hx: number, hy: number, ex: number, ey: number
   if (pose === 'chin' && chin) {
     [hx, hy] = chin
@@ -52,9 +54,10 @@ export function Arm({ at: [x, y], side, pose, sleeve, cuff, paw, width, scale = 
   const cy = hy - Math.sin(a) * r * 0.7
   const deg = (a * 180) / Math.PI
   const open = isOpen(pose)
+  const half = `M${(x + 2 * ex + cx) / 4} ${(y + 2 * ey + cy) / 4}Q${(ex + cx) / 2} ${(ey + cy) / 2} ${cx} ${cy}`
   return (
     <g class={`c-arm c-arm-${side < 0 ? 'l' : 'r'} p-${pose}`} style={{ transformOrigin: `${x}px ${y}px` }}>
-      <path d={`M${x} ${y}Q${ex} ${ey} ${cx} ${cy}`} fill="none" stroke={sleeve} stroke-width={width} stroke-linecap="round" />
+      <path d={fore ? half : `M${x} ${y}Q${ex} ${ey} ${cx} ${cy}`} fill="none" stroke={sleeve} stroke-width={width} stroke-linecap="round" />
       <g transform={`translate(${hx} ${hy}) rotate(${deg})`}>
         {open && <>
           <ellipse cx={r * 0.72} cy={-r * 0.72} rx={r * 0.46} ry={r * 0.4} transform={`rotate(-38 ${r * 0.72} ${-r * 0.72})`} fill={paw} />
@@ -68,6 +71,15 @@ export function Arm({ at: [x, y], side, pose, sleeve, cuff, paw, width, scale = 
       {cuff && <path d={`M${cx - Math.cos(a) * 2 - Math.sin(a) * width * 0.52} ${cy - Math.sin(a) * 2 + Math.cos(a) * width * 0.52}L${cx - Math.cos(a) * 2 + Math.sin(a) * width * 0.52} ${cy - Math.sin(a) * 2 - Math.cos(a) * width * 0.52}`} stroke={cuff} stroke-width={7} stroke-linecap="round" />}
     </g>
   )
+}
+
+/**
+ * Arms, head and what is worn around the neck, in the order that makes it go around the neck: over
+ * the shoulders and under the chin. Raised paws come in front of it, so their half is drawn again.
+ */
+export function Upper({ left, right, neck, children }: { left: ArmProps; right: ArmProps; neck?: ComponentChildren; children: ComponentChildren }) {
+  if (!neck) return <>{!isOpen(left.pose) && <Arm {...left} />}{children}{isOpen(left.pose) && <Arm {...left} />}<Arm {...right} /></>
+  return <><Arm {...left} /><Arm {...right} />{neck}{children}{[left, right].map((arm) => !isBeside(arm.pose) && <Arm key={arm.side} {...arm} fore />)}</>
 }
 
 // ---------------------------------------------------------------- faces
@@ -174,17 +186,34 @@ export function Effects({ mood, at: [x, y], width }: { mood: Mood; at: Pt; width
   )
   return null
 }
-export function Star({ x, y, r, fill }: { x: number; y: number; r: number; fill: string }) {
+export function Star({ x, y, r, fill, inner = 0.5 }: { x: number; y: number; r: number; fill: string; inner?: number }) {
   const p = Array.from({ length: 10 }, (_, i) => {
     const a = (Math.PI / 5) * i - Math.PI / 2
-    const q = i % 2 ? r * 0.5 : r
+    const q = i % 2 ? r * inner : r
     return `${(x + Math.cos(a) * q).toFixed(1)} ${(y + Math.sin(a) * q).toFixed(1)}`
   })
   return <path d={`M${p.join('L')}Z`} fill={fill} stroke={fill} stroke-width={r * 0.35} stroke-linejoin="round" />
 }
 
 /** Things from the shop. Anchors are given by each character, so everything fits everyone. */
-export interface Anchors { head: Pt; headScale: number; headTilt?: number; eyes: [Pt, Pt]; eyeR: number; neck: Pt; neckW: number }
+export interface Anchors {
+  head: Pt; headScale: number; headTilt?: number
+  /** Where a flower is tucked in, and its size. */
+  flower: readonly [x: number, y: number, scale: number]
+  /** Earmuffs: the cups, their radius, and the top of the head the band lies on. */
+  cups: [Pt, Pt]; cupR: number; top: number
+  eyes: [Pt, Pt]; eyeR: number
+  /** Smaller hearts for a face with little room between the eyes and the nose. */
+  hearts?: number
+  /** Where the band of an eye patch leaves the face, beside the patch and above the other eye; where the chain of a monocle does. */
+  band: [Pt, Pt]; chain: Pt
+  /** The lowest point of the chin; `neckW` to each side and `neckUp` above it a string disappears behind the head. */
+  neck: Pt; neckW: number; neckUp: number; neckScale: number
+  /** From the middle to the outside of a sleeve. */
+  shoulders: number
+  /** A line around things that have the colour of the clothes beneath them. */
+  edge?: string
+}
 export function HeadGear({ id, a }: { id: string; a: Anchors }) {
   const t = `translate(${a.head[0]} ${a.head[1]}) rotate(${a.headTilt ?? 0}) scale(${a.headScale})`
   if (id === 'party') return (
@@ -202,7 +231,7 @@ export function HeadGear({ id, a }: { id: string; a: Anchors }) {
     </g>
   )
   if (id === 'flower') return (
-    <g transform={`${t} translate(26 -2)`}>
+    <g transform={`translate(${a.flower[0]} ${a.flower[1]}) rotate(${a.headTilt ?? 0}) scale(${a.flower[2]})`}>
       {[0, 60, 120, 180, 240, 300].map((d) => <ellipse key={d} cx={0} cy={-14} rx={8.5} ry={12} fill="#fff" stroke="#D9E1EA" stroke-width={2} transform={`rotate(${d})`} />)}
       <circle r={9} fill="#FFC800" />
     </g>
@@ -217,7 +246,7 @@ export function HeadGear({ id, a }: { id: string; a: Anchors }) {
   )
   // ---- sets
   if (id === 'deerstalker') return (
-    <g transform={t}>
+    <g transform={`${t} translate(0 -3)`}>
       <path d="M-40 2C-42 -32 -22 -46 0 -46S42 -32 40 2Z" fill="#B98B5E" />
       <path d="M-13 -45C-21 -30 -23 -14 -22 1M13 -45C21 -30 23 -14 22 1M-38 -18H38" stroke="#8E6540" stroke-width={4} fill="none" />
       <path d="M-34 -4C-50 -2 -62 6 -60 13Q-58 18 -50 15C-36 10 -20 8 0 8S36 10 50 15Q58 18 60 13C62 6 50 -2 34 -4Q0 6 -34 -4Z" fill="#A0744A" />
@@ -234,7 +263,7 @@ export function HeadGear({ id, a }: { id: string; a: Anchors }) {
     </g>
   )
   if (id === 'wizard') return (
-    <g transform={`${t} scale(.9 .82)`}>
+    <g transform={`${t} translate(0 -4) scale(.9 .82)`}>
       <path d="M-31 2C-24 -24 -14 -46 -2 -66Q6 -78 18 -70Q26 -64 14 -60C12 -38 22 -18 31 2Q0 12 -31 2Z" fill="#3D5BD9" />
       <path d="M-58 8Q-56 -2 -32 -3Q0 8 32 -3Q56 -2 58 8Q36 20 0 20T-58 8Z" fill="#2E47B5" />
       <path d="M-31 -2Q0 8 31 -2L34 5Q0 16 -34 5Z" fill="#FFC800" />
@@ -242,12 +271,19 @@ export function HeadGear({ id, a }: { id: string; a: Anchors }) {
     </g>
   )
   // ---- seasons
-  if (id === 'earmuffs') return (
-    <g transform={t}>
-      <path d="M-52 36C-56 -14 -30 -28 0 -28S56 -14 52 36" fill="none" stroke="#fff" stroke-width={11} stroke-linecap="round" /><path d="M-52 36C-56 -14 -30 -28 0 -28S56 -14 52 36" fill="none" stroke="#E2554F" stroke-width={7} stroke-linecap="round" />
-      {[-54, 54].map((x) => <g key={x}><circle cx={x} cy={40} r={19} fill="#FFB9B3" /><circle cx={x} cy={40} r={12} fill="#FF8C84" /><circle cx={x - 4} cy={35} r={4} fill="#FFD9D5" /></g>)}
-    </g>
-  )
+  if (id === 'earmuffs') {
+    const [[lx, ly], [rx, ry]] = a.cups
+    const r = a.cupR
+    // The middle of the curve lies on the top of the head.
+    const over = (a.top * 8 - ly - ry) / 6
+    const band = `M${lx} ${ly}C${lx} ${over} ${rx} ${over} ${rx} ${ry}`
+    return (
+      <g>
+        <path d={band} fill="none" stroke="#fff" stroke-width={r * 0.62} stroke-linecap="round" /><path d={band} fill="none" stroke="#E2554F" stroke-width={r * 0.4} stroke-linecap="round" />
+        {a.cups.map(([x, y]) => <g key={x}><circle cx={x} cy={y} r={r} fill="#FFB9B3" /><circle cx={x} cy={y} r={r * 0.63} fill="#FF8C84" /><circle cx={x - r * 0.21} cy={y - r * 0.26} r={r * 0.21} fill="#FFD9D5" /></g>)}
+      </g>
+    )
+  }
   if (id === 'wreath') return (
     <g transform={t}>
       <path d="M-46 4Q0 -24 46 4" stroke="#4CAF3A" stroke-width={10} stroke-linecap="round" fill="none" />
@@ -258,7 +294,7 @@ export function HeadGear({ id, a }: { id: string; a: Anchors }) {
     </g>
   )
   if (id === 'straw') return (
-    <g transform={t}>
+    <g transform={`${t} translate(0 -7)`}>
       <path d="M-32 2C-32 -28 -20 -38 0 -38S32 -28 32 2Z" fill="#F6CF76" /><path d="M-33 -10Q0 2 33 -10L33 2Q0 12 -33 2Z" fill="#E2554F" />
       <path d="M-64 8Q-62 -2 -32 -2Q0 10 32 -2Q62 -2 64 8Q40 20 0 20T-64 8Z" fill="#EFBE58" />
       <path d="M-48 8Q0 20 48 8M-14 -36Q-20 -24 -20 -12M14 -36Q20 -24 20 -12" stroke="#D39D35" stroke-width={3.5} fill="none" stroke-linecap="round" />
@@ -276,7 +312,7 @@ export function HeadGear({ id, a }: { id: string; a: Anchors }) {
 }
 export function EyeGear({ id, a }: { id: string; a: Anchors }) {
   const [[lx, ly], [rx, ry]] = a.eyes
-  const r = a.eyeR * 1.28
+  const r = a.eyeR * 1.28 * (id === 'hearts' ? a.hearts ?? 1 : 1)
   if (id === 'shades') {
     const lens = (x: number, y: number) => `M${x - r} ${y - r * 0.72}H${x + r}Q${x + r * 1.02} ${y + r * 0.9} ${x} ${y + r * 0.92}Q${x - r * 1.02} ${y + r * 0.9} ${x - r} ${y - r * 0.72}Z`
     return (
@@ -289,24 +325,26 @@ export function EyeGear({ id, a }: { id: string; a: Anchors }) {
   }
   if (id === 'monocle') return (
     <g fill="none" stroke-linecap="round">
-      <path d={`M${rx + r * 0.9} ${ry + r * 0.7}C${rx + r * 1.7} ${ry + r * 2} ${rx + r * 1.2} ${ry + r * 3.4} ${rx + r * 0.5} ${ry + r * 4}`} stroke="#D39D35" stroke-width={3} />
-      <circle cx={rx} cy={ry} r={r * 1.12} fill="#BFE9FF" fill-opacity={0.35} stroke="#FFC800" stroke-width={5} />
+      <path d={`M${rx + r * 0.56} ${ry + r}Q${(rx + r * 0.56 + a.chain[0]) / 2} ${a.chain[1] + r} ${a.chain[0]} ${a.chain[1]}`} stroke="#D39D35" stroke-width={3} />
+      <circle cx={rx} cy={ry} r={r * 1.12} fill="#BFE9FF" fill-opacity={0.22} stroke="#FFC800" stroke-width={5} />
       <path d={`M${rx - r * 0.55} ${ry - r * 0.4}Q${rx - r * 0.3} ${ry - r * 0.75} ${rx + r * 0.1} ${ry - r * 0.8}`} stroke="#fff" stroke-width={3.5} />
     </g>
   )
   if (id === 'patch') return (
-    <g transform={`translate(${lx * 0.1} ${ly * 0.1}) scale(.9)`}>
-      <path d={`M${lx - r * 2} ${ly - r * 1.5}Q${(lx + rx) / 2} ${ly - r * 1.1} ${rx + r * 2.1} ${ry + r * 0.2}`} stroke="#1D2433" stroke-width={5} stroke-linecap="round" fill="none" />
-      <path d={`M${lx - r * 1.1} ${ly - r * 1.05}Q${lx} ${ly - r * 1.5} ${lx + r * 1.1} ${ly - r * 0.95}Q${lx + r * 1.15} ${ly + r * 0.9} ${lx} ${ly + r * 1.15}Q${lx - r * 1.15} ${ly + r * 0.9} ${lx - r * 1.1} ${ly - r * 1.05}Z`} fill="#1D2433" stroke="#1D2433" stroke-width={3} stroke-linejoin="round" />
-      <path d={`M${lx - r * 0.5} ${ly - r * 0.45}Q${lx} ${ly - r * 0.8} ${lx + r * 0.5} ${ly - r * 0.45}`} stroke="#4A566E" stroke-width={3.5} stroke-linecap="round" fill="none" />
+    <g>
+      <path d={`M${a.band[0].join(' ')}L${lx - r * 0.7} ${ly - r * 0.9}M${lx + r * 0.7} ${ly - r * 0.8}L${a.band[1].join(' ')}`} stroke="#1D2433" stroke-width={4.5} stroke-linecap="round" fill="none" />
+      <g transform={`translate(${lx * 0.1} ${ly * 0.1}) scale(.9)`}>
+        <path d={`M${lx - r * 1.1} ${ly - r * 1.05}Q${lx} ${ly - r * 1.5} ${lx + r * 1.1} ${ly - r * 0.95}Q${lx + r * 1.15} ${ly + r * 0.9} ${lx} ${ly + r * 1.15}Q${lx - r * 1.15} ${ly + r * 0.9} ${lx - r * 1.1} ${ly - r * 1.05}Z`} fill="#1D2433" stroke="#1D2433" stroke-width={3} stroke-linejoin="round" />
+        <path d={`M${lx - r * 0.5} ${ly - r * 0.45}Q${lx} ${ly - r * 0.8} ${lx + r * 0.5} ${ly - r * 0.45}`} stroke="#4A566E" stroke-width={3.5} stroke-linecap="round" fill="none" />
+      </g>
     </g>
   )
   if (id === 'stars' || id === 'hearts') {
     const c = id === 'stars' ? '#FFC800' : '#FF4B6E'
     const d = id === 'stars' ? '#7A5200' : '#8E1430'
     const shape = (x: number, y: number) => id === 'stars'
-      ? <><Star x={x} y={y + 1} r={r * 1.5} fill={c} /><circle cx={x} cy={y + 1} r={r * 0.68} fill={d} /></>
-      : <><path d={`M${x} ${y + r * 1.25}C${x - r * 2} ${y + r * 0.1} ${x - r * 1.25} ${y - r * 1.35} ${x} ${y - r * 0.5}C${x + r * 1.25} ${y - r * 1.35} ${x + r * 2} ${y + r * 0.1} ${x} ${y + r * 1.25}Z`} fill={d} stroke={c} stroke-width={6} stroke-linejoin="round" /></>
+      ? <><Star x={x} y={y + 1} r={r * 1.1} fill={c} inner={0.66} /><circle cx={x} cy={y + 1} r={r * 0.66} fill={d} /></>
+      : <><path d={`M${x} ${y + r * 1.25}C${x - r * 2} ${y + r * 0.1} ${x - r * 1.25} ${y - r * 1.35} ${x} ${y - r * 0.72}C${x + r * 1.25} ${y - r * 1.35} ${x + r * 2} ${y + r * 0.1} ${x} ${y + r * 1.25}Z`} fill={d} stroke={c} stroke-width={6} stroke-linejoin="round" /></>
     return (
       <g>
         <path d={`M${lx + r} ${ly}H${rx - r}`} stroke={c} stroke-width={6} stroke-linecap="round" />
@@ -318,68 +356,80 @@ export function EyeGear({ id, a }: { id: string; a: Anchors }) {
   return null
 }
 export function NeckGear({ id, a }: { id: string; a: Anchors }) {
-  const [x, y] = a.neck
-  const w = a.neckW
-  if (id === 'bow') return (
-    <g transform={`translate(${x} ${y + 4})`}>
-      <path d="M0 0L-26 -14Q-32 -16 -32 -9V13Q-32 20 -26 18ZM0 0L26 -14Q32 -16 32 -9V13Q32 20 26 18Z" fill="#FF4B5C" />
-      <rect x={-8} y={-9} width={16} height={21} rx={6} fill="#D12F42" />
-    </g>
-  )
-  if (id === 'scarf') return (
-    <g>
-      <path d={`M${x + w * 0.35} ${y + 4}l10 44q1 5 -4 6l-16 2q-5 0 -5 -5l-4 -44z`} fill="#0FA394" />
-      <path d={`M${x + w * 0.35 - 10} ${y + 40}l21 -3`} stroke="#FFE08A" stroke-width={6} />
-      <path d={`M${x - w} ${y - 4}Q${x} ${y + 18} ${x + w} ${y - 4}`} stroke="#14B8A6" stroke-width={20} stroke-linecap="round" fill="none" />
-      <path d={`M${x - w * 0.5} ${y - 3}l-3 16M${x + w * 0.1} ${y}l-1 17`} stroke="#FFE08A" stroke-width={6} />
-    </g>
-  )
-  if (id === 'medal') return (
-    <g>
-      <path d={`M${x - w * 0.6} ${y - 6}L${x} ${y + 36}L${x + w * 0.6} ${y - 6}`} fill="none" stroke="#FF4B5C" stroke-width={9} stroke-linejoin="round" />
-      <circle cx={x} cy={y + 44} r={18} fill="#FFC800" /><circle cx={x} cy={y + 44} r={18} fill="none" stroke="#E5A100" stroke-width={4} />
-      <Star x={x} y={y + 44} r={8} fill="#fff" />
-    </g>
-  )
-  if (id === 'tie') return (
-    <g>
-      <path d={`M${x - w * 0.75} ${y - 6}L${x} ${y + 8}L${x + w * 0.75} ${y - 6}`} stroke="#fff" stroke-width={10} stroke-linejoin="round" stroke-linecap="round" fill="none" />
-      <path d={`M${x - 9} ${y + 2}H${x + 9}L${x + 5} ${y + 16}L${x + 13} ${y + 50}L${x} ${y + 63}L${x - 13} ${y + 50}L${x - 5} ${y + 16}Z`} fill="#7C4A2A" stroke="#7C4A2A" stroke-width={4} stroke-linejoin="round" />
-      <path d={`M${x - 9} ${y + 32}L${x + 7} ${y + 24}M${x - 12} ${y + 47}L${x + 11} ${y + 36}M${x - 4} ${y + 58}L${x + 12} ${y + 50}`} stroke="#E9B65A" stroke-width={4} />
-    </g>
-  )
-  if (id === 'compass') return (
-    <g>
-      <path d={`M${x - w * 0.8} ${y - 6}Q${x} ${y + 42} ${x + w * 0.8} ${y - 6}`} fill="none" stroke="#D39D35" stroke-width={5} stroke-dasharray="1 8" stroke-linecap="round" />
-      <circle cx={x} cy={y + 38} r={19} fill="#FFC800" /><circle cx={x} cy={y + 38} r={13} fill="#FFF6DF" />
-      <path d={`M${x} ${y + 27}L${x + 4.5} ${y + 38}H${x - 4.5}Z`} fill="#E2403F" /><path d={`M${x} ${y + 49}L${x + 4.5} ${y + 38}H${x - 4.5}Z`} fill="#3A4560" />
-    </g>
-  )
-  if (id === 'cloak') return (
-    <g>
-      <path d={`M${x - w * 1.1} ${y - 8}Q${x} ${y + 16} ${x + w * 1.1} ${y - 8}L${x + w * 1.5} ${y + 16}Q${x} ${y + 46} ${x - w * 1.5} ${y + 16}Z`} fill="#3D5BD9" stroke="#3D5BD9" stroke-width={6} stroke-linejoin="round" />
-      <path d={`M${x - w * 1.45} ${y + 17}Q${x} ${y + 45} ${x + w * 1.45} ${y + 17}`} stroke="#FFC800" stroke-width={5} fill="none" stroke-linecap="round" />
-      <Star x={x} y={y + 12} r={11} fill="#FFD95A" />
-    </g>
-  )
-  if (id === 'lights') return (
-    <g>
-      <path d={`M${x - w * 1.05} ${y - 4}Q${x} ${y + 34} ${x + w * 1.05} ${y - 4}`} stroke="#2F6B3A" stroke-width={5} fill="none" stroke-linecap="round" />
-      {['#FF4B5C', '#FFC800', '#22C3F3', '#FF8CAF', '#7EDB66'].map((c, i) => { const k = (i + 0.5) / 5; const px = x - w * 1.05 + w * 2.1 * k; const py = y - 4 + 38 * 2 * k * (1 - k); return <g key={c}><rect x={px - 3} y={py - 1} width={6} height={6} fill="#2F6B3A" /><ellipse cx={px} cy={py + 11} rx={6} ry={8} fill={c} /><circle cx={px - 2} cy={py + 8} r={1.8} fill="#fff" /></g> })}
-    </g>
-  )
-  if (id === 'ladybird') return (
-    <g>
-      <path d={`M${x - w * 0.7} ${y - 4}Q${x} ${y + 26} ${x + w * 0.7} ${y - 4}`} stroke="#4CAF3A" stroke-width={5} fill="none" stroke-linecap="round" />
-      <circle cx={x} cy={y + 15} r={8} fill="#1D2433" /><path d={`M${x - 4} ${y + 9}l-5 -7M${x + 4} ${y + 9}l5 -7`} stroke="#1D2433" stroke-width={2.6} stroke-linecap="round" />
-      <circle cx={x} cy={y + 29} r={16} fill="#EE3A3A" /><path d={`M${x} ${y + 13}V${y + 45}`} stroke="#1D2433" stroke-width={3} /><g fill="#1D2433"><circle cx={x - 7} cy={y + 24} r={3.4} /><circle cx={x + 7} cy={y + 24} r={3.4} /><circle cx={x - 6} cy={y + 35} r={3} /><circle cx={x + 6} cy={y + 35} r={3} /></g>
-    </g>
-  )
-  if (id === 'acorn') return (
-    <g>
-      <path d={`M${x - w * 0.7} ${y - 6}L${x} ${y + 18}L${x + w * 0.7} ${y - 6}`} fill="none" stroke="#B5552B" stroke-width={6} stroke-linejoin="round" />
-      <path d={`M${x - 13} ${y + 30}Q${x - 13} ${y + 48} ${x} ${y + 56}Q${x + 13} ${y + 48} ${x + 13} ${y + 30}Z`} fill="#D98F3B" /><path d={`M${x - 17} ${y + 32}Q${x - 17} ${y + 18} ${x} ${y + 18}T${x + 17} ${y + 32}Q${x} ${y + 37} ${x - 17} ${y + 32}Z`} fill="#8E5226" /><path d={`M${x - 6} ${y + 38}Q${x - 6} ${y + 44} ${x - 3} ${y + 48}`} stroke="#F3C27E" stroke-width={3.4} stroke-linecap="round" fill="none" />
-    </g>
-  )
+  const k = a.neckScale
+  const w = a.neckW / k
+  const up = -a.neckUp / k
+  const s = a.shoulders / k
+  /** Around the neck: the half behind it, and the one in front that hangs down to `y`. */
+  const back = `M${-w} ${up}Q0 ${up - 22} ${w} ${up}`
+  const hang = (y: number) => `M${-w} ${up}Q${-w * 0.85} ${y * 0.45} 0 ${y}Q${w * 0.85} ${y * 0.45} ${w} ${up}`
+  const wrap = (y: number) => `M${-w} ${up}Q0 ${y * 2 - up} ${w} ${up}`
+  const line = { fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' } as const
+  /** The same outline, a little larger, where the clothes have the colour of the thing. */
+  const edge = (d: string) => a.edge && <path d={d} fill={a.edge} stroke={a.edge} stroke-width={6} stroke-linejoin="round" />
+  const red = a.edge ? '#D9304A' : '#FF4B5C'
+  const all = (children: ComponentChildren) => <g transform={`translate(${a.neck[0]} ${a.neck[1]}) scale(${k})`}>{children}</g>
+  if (id === 'bow') {
+    const wings = 'M0 10L-26 -4Q-32 -6 -32 1V23Q-32 30 -26 28ZM0 10L26 -4Q32 -6 32 1V23Q32 30 26 28Z'
+    return all(<>
+      <path d={back + wrap(9)} {...line} stroke="#B3202F" stroke-width={7} />
+      {edge(wings)}<path d={wings} fill={red} />
+      <path d="M-10 9L-23 4M-10 14L-23 19M10 9L23 4M10 14L23 19" stroke={a.edge ? '#B3202F' : '#D12F42'} stroke-width={3} stroke-linecap="round" />
+      <rect x={-8} y={1} width={16} height={21} rx={6} fill="#B3202F" />
+    </>)
+  }
+  if (id === 'scarf') {
+    const end = `M${w * 0.2} 8L${w * 0.2 + 5} 50Q${w * 0.2 + 6} 55 ${w * 0.2 + 11} 54L${w * 0.2 + 25} 52Q${w * 0.2 + 30} 51 ${w * 0.2 + 29} 46L${w * 0.2 + 20} 6Z`
+    return all(<>
+      <path d={back} {...line} stroke="#0C8F82" stroke-width={16} />
+      {edge(end)}<path d={end} fill="#0FA394" /><path d={`M${w * 0.2 + 4.5} 41L${w * 0.2 + 27} 38`} stroke="#FFE08A" stroke-width={6} />
+      {a.edge && <path d={wrap(8)} {...line} stroke={a.edge} stroke-width={25} />}<path d={wrap(8)} {...line} stroke="#14B8A6" stroke-width={20} />
+      <path d={`M${-w * 0.42} -5l-5 18M${w * 0.12} -1l1 19`} stroke="#FFE08A" stroke-width={6} />
+    </>)
+  }
+  if (id === 'medal') return all(<>
+    <path d={back} {...line} stroke="#D12F42" stroke-width={9} /><path d={hang(32)} {...line} stroke={a.edge ?? '#D12F42'} stroke-width={12} /><path d={hang(32)} {...line} stroke={red} stroke-width={9} />
+    <circle cy={42} r={19} fill="#B87400" /><circle cy={42} r={16.5} fill="#FFC800" /><circle cy={42} r={12.5} fill="none" stroke="#E5A100" stroke-width={2.5} />
+    <Star x={0} y={42} r={8} fill="#fff" />
+  </>)
+  if (id === 'tie') return all(<>
+    <path d={back} {...line} stroke="#D9E1EA" stroke-width={10} />
+    {['#C4CEDA', '#fff'].map((c, i) => <path key={c} d={wrap(6)} {...line} stroke={c} stroke-width={i ? 10 : 14} />)}
+    <path d="M-9 4H9L5 17L13 48L0 60L-13 48L-5 17Z" fill="#7C4A2A" stroke="#5B3219" stroke-width={3} stroke-linejoin="round" />
+    <path d="M-9 32L7 24M-11 46L10 36M-4 56L11 49" stroke="#E9B65A" stroke-width={4} />
+  </>)
+  if (id === 'compass') return all(<>
+    <path d={back + hang(24)} {...line} stroke="#8A5A10" stroke-width={5.5} /><path d={hang(24)} {...line} stroke="#FFD76A" stroke-width={3} stroke-dasharray="1 6" />
+    <circle cy={40} r={20} fill="#8A5A10" /><circle cy={40} r={17.5} fill="#FFC800" /><circle cy={40} r={12.5} fill="#FFF6DF" />
+    <path d="M0 29L4.500 40H-4.500Z" fill="#E2403F" /><path d="M0 51L4.500 40H-4.500Z" fill="#3A4560" />
+  </>)
+  if (id === 'cloak') {
+    const cape = `M${-w} ${up}Q${-s * 0.95} ${up + 6} ${-s} 22Q${-s * 0.5} 40 0 40T${s} 22Q${s * 0.95} ${up + 6} ${w} ${up}Q0 ${16 - up} ${-w} ${up}Z`
+    return all(<>
+      <path d={back} {...line} stroke="#26379A" stroke-width={12} />
+      <path d={cape} fill="#3D5BD9" stroke="#26379A" stroke-width={5} stroke-linejoin="round" />
+      <path d={`M${-s} 22Q${-s * 0.5} 40 0 40T${s} 22`} {...line} stroke="#FFC800" stroke-width={5} />
+      <Star x={0} y={23} r={9.5} fill="#FFD95A" />
+    </>)
+  }
+  if (id === 'lights') return all(<>
+    <path d={back + wrap(24)} {...line} stroke="#2F6B3A" stroke-width={5} />
+    {['#FF4B5C', '#FFC800', '#22C3F3', '#FF8CAF', '#7EDB66'].map((c, i) => {
+      const q = 0.18 + i * 0.16
+      const px = -w + w * 2 * q
+      const py = up + (24 - up) * 4 * q * (1 - q)
+      return <g key={c} transform={`translate(${px} ${py}) rotate(${(0.5 - q) * 50})`}><rect x={-3} y={-1} width={6} height={7} fill="#2F6B3A" /><ellipse cy={12} rx={6} ry={8} fill={c} stroke="#fff" stroke-width={1.6} /><circle cx={-2} cy={9} r={1.8} fill="#fff" /></g>
+    })}
+  </>)
+  if (id === 'ladybird') return all(<>
+    <path d={back + hang(20)} {...line} stroke="#3C9A2B" stroke-width={5} />
+    {a.edge && <><circle cy={36} r={19} fill={a.edge} /><circle cy={22} r={11} fill={a.edge} /></>}
+    <circle cy={22} r={8} fill="#1D2433" /><path d="M-4 16l-5 -7M4 16l5 -7" stroke="#1D2433" stroke-width={2.6} stroke-linecap="round" />
+    <circle cy={36} r={16} fill="#EE3A3A" /><path d="M0 20V52" stroke="#1D2433" stroke-width={3} /><g fill="#1D2433"><circle cx={-7} cy={31} r={3.4} /><circle cx={7} cy={31} r={3.4} /><circle cx={-6} cy={42} r={3} /><circle cx={6} cy={42} r={3} /></g>
+  </>)
+  if (id === 'acorn') return all(<>
+    <path d={back + hang(20)} {...line} stroke="#7A3A1C" stroke-width={6} />
+    <path d="M-13 32Q-13 50 0 58Q13 50 13 32Z" fill="#D98F3B" stroke="#7A3A1C" stroke-width={2.5} /><path d="M-17 34Q-17 20 0 20T17 34Q0 39 -17 34Z" fill="#8E5226" stroke="#6B3A18" stroke-width={2.5} /><path d="M-6 40Q-6 46 -3 50" stroke="#F3C27E" stroke-width={3.4} stroke-linecap="round" fill="none" />
+  </>)
   return null
 }

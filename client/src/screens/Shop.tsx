@@ -15,10 +15,14 @@ import { act, busy, line, state, t } from '../store.ts'
 import { haptic } from '../tg.ts'
 import { Btn, Price, Says, SheetBox } from '../ui.tsx'
 
-const DEMO: Anchors = { head: [50, 66], headScale: 0.82, eyes: [[34, 50], [66, 50]], eyeR: 13, neck: [50, 40], neckW: 28 }
+const DEMO: Anchors = {
+  head: [50, 66], headScale: 0.82, flower: [51, 51, 1.5], cups: [[18, 66], [82, 66]], cupR: 15, top: 20,
+  eyes: [[34, 50], [66, 50]], eyeR: 13, band: [[6, 40], [82, 16]], chain: [90, 82],
+  neck: [50, 32], neckW: 30, neckUp: 12, neckScale: 1, shoulders: 43,
+}
 const ItemArt = ({ item }: { item: ShopItem }) => (
   <svg class="item-art" viewBox="0 0 100 100" aria-hidden="true">
-    {item.slot === 'head' ? <HeadGear id={item.id} a={item.id === 'flower' ? { ...DEMO, head: [12, 54], headScale: 1.5 } : item.id === 'earmuffs' ? { ...DEMO, head: [50, 42], headScale: 0.66 } : item.id === 'wizard' ? { ...DEMO, headScale: 0.95, head: [50, 72] } : DEMO} /> : item.slot === 'eyes' ? <EyeGear id={item.id} a={DEMO} /> : <NeckGear id={item.id} a={item.id === 'bow' ? { ...DEMO, neck: [50, 46] } : DEMO} />}
+    {item.slot === 'head' ? <HeadGear id={item.id} a={item.id === 'wizard' ? { ...DEMO, headScale: 0.95, head: [50, 72] } : DEMO} /> : item.slot === 'eyes' ? <EyeGear id={item.id} a={DEMO} /> : <NeckGear id={item.id} a={item.id === 'bow' ? { ...DEMO, neck: [50, 42] } : DEMO} />}
   </svg>
 )
 

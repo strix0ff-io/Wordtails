@@ -27,11 +27,14 @@ export function Character({ who, mood = 'idle', outfit, size, still, talking, cl
 
 /** Head only, for small round portraits. */
 const FACE_BOX: Record<Who, string> = { dog: '20 -2 200 160', cat: '24 -4 192 152', fox: '14 0 196 158', hedgehog: '28 80 184 140' }
+/** With room for a hat, which would lose its top otherwise. */
+const HAT_BOX: Record<Who, string> = { dog: '20 -36 200 194', cat: '24 -26 192 174', fox: '14 -16 196 174', hedgehog: '28 40 184 180' }
+const FLAT = ['flower', 'wreath', 'earmuffs']
 export function Portrait({ who, mood = 'idle', outfit, size = 48 }: { who: Who; mood?: Mood; outfit?: Outfit; size?: number }) {
   const Body = CAST[who]
   return (
     <span class={`portrait portrait-${who}`} style={{ width: `${size}px`, height: `${size}px` }}>
-      <svg class="chr still" viewBox={FACE_BOX[who]} preserveAspectRatio="xMidYMin slice" aria-hidden="true"><Body mood={mood} outfit={outfit} /></svg>
+      <svg class="chr still" viewBox={(outfit?.head && !FLAT.includes(outfit.head) ? HAT_BOX : FACE_BOX)[who]} preserveAspectRatio="xMidYMin slice" aria-hidden="true"><Body mood={mood} outfit={outfit} /></svg>
     </span>
   )
 }
