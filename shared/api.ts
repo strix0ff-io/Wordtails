@@ -74,13 +74,15 @@ export interface Lookup {
   existing: { id: number; term: string; translations: string[] } | null
   /** The text is in the learner's own language: words for it in the language being learned. */
   own?: string[] | null
+  /** That text, the way it is saved as the translation. */
+  asked?: string
   /** Nothing was found because a service did not answer; another try may help. */
   failed?: boolean
   /** The suggestion comes from one weak source, and nobody confirms it. */
   unsure?: boolean
 }
-export interface NewWord { term: string; translations: string[]; example?: string; exampleTr?: string; exampleSrc?: string; reading?: string; alts?: string[]; note?: string }
-export interface AddResult { added: number; merged: number; failed: NewWord[]; /** At least one of the words comes up in the next lesson with new words. */ soon: boolean; /** Names this addition, so that it can be taken back as a whole. */ batch: number; ids: number[]; finishedQuests: Quest[]; awards: Award[]; state: AppState }
+export interface NewWord { term: string; translations: string[]; example?: string; exampleTr?: string; exampleSrc?: string; reading?: string; alts?: string[]; note?: string; /** Its first letter needs no check. */ cased?: boolean }
+export interface AddResult { added: number; merged: number; failed: NewWord[]; /** At least one of the words comes up in the next lesson with new words. */ soon: boolean; /** Names this addition, so that it can be taken back as a whole. */ batch: number; ids: number[]; /** The new words as they were saved, in the order of `ids`. */ terms: string[]; finishedQuests: Quest[]; awards: Award[]; state: AppState }
 
 export interface Award { key: string; tier: number; reward: number }
 export interface WordChange { id: number; term: string; translation: string; before: number; after: number; ok: boolean; due: number | null }

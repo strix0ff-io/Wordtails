@@ -22,12 +22,19 @@ import { normalize, splitTranslations } from '../shared/text.ts'
 import { milestoneOf, nextScene } from '../shared/story/index.ts'
 import { THEME_IDS } from '../shared/themes.ts'
 import { SCENARIOS, type Answer, type Bet, type Exercise, type Lesson, type LessonKind, type NodeKind, type Outfits, type Scenario, type Slot, type Who, type WordNote, type WordSource } from '../shared/types.ts'
+import { isDoubtful, isName, isPlain, isSmall, smallFirst, withCapital, type Written } from './capitals.ts'
 import { log } from './config.ts'
 import { tx, type Db } from './db.ts'
 import { Fit } from './fit.ts'
 import type { Lexicon } from './lexicon.ts'
 import type { Finder, Health } from './lookup.ts'
 import type { Speech } from './tts.ts'
+
+/** The answer, or null when it takes longer. It is not broken off, so that it can be kept for the next time. */
+const within = <T>(ms: number, answer: Promise<T>): Promise<T | null> => {
+  let timer: NodeJS.Timeout
+  return Promise.race([answer, new Promise<null>((go) => { timer = setTimeout(() => go(null), ms) })]).finally(() => clearTimeout(timer))
+}
 
 export class AppError extends Error {
   code: string
@@ -143,6 +150,8 @@ export class Store {
   onLang: ((userId: number, lang: Lang) => void) | null = null
   /** How long a list waits for its translations, in milliseconds. The phone gives up after 25 seconds. */
   patience = 12_000
+  /** How long one word waits for the news how it is written. */
+  moment = 1200
 
   constructor(db: Db, speech: Speech, suggester: Suggester, now: () => number = Date.now, lexicon: Lexicon | null = null, finder: Finder | null = null) {
     this.lexicon = lexicon
@@ -380,26 +389,41 @@ export class Store {
     await this.lexicon?.prepare(c.lang, c.base)
     const items = input.map((raw) => {
       const x = (raw ?? {}) as Partial<NewWord>
-      return { term: cut(x.term, 100), translations: this.cleanTranslations(x.translations, c.base), ...this.extras(x) }
+      return { term: cut(x.term, 100), translations: this.cleanTranslations(x.translations, c.base), cased: x.cased === true, ...this.extras(x) }
     }).filter((x) => x.term)
     if (!items.length) throw new AppError('need-term')
 
     // Bare words from a pasted list get a translation from the suggestion service.
     const bare = items.filter((x) => !x.translations.length).slice(0, calm ? 200 : 60)
+    const known = (term: string) => !!this.db.prepare('SELECT 1 FROM words WHERE course_id = ? AND norm = ?').get(c.id, normalize(term, c.lang))
     let next = 0
     const until = performance.now() + this.patience * (calm ? 5 : 1)
     await Promise.all(Array.from({ length: 4 }, async () => {
       while (next < bare.length && performance.now() < until) {
         const item = bare[next++]!
-        const known = this.db.prepare('SELECT 1 FROM words WHERE course_id = ? AND norm = ?').get(c.id, normalize(item.term, c.lang))
-        if (known) continue
+        if (known(item.term)) continue
         if (this.fit.own(item.term, c.lang, c.base)) {
           // "заяц" in a list of English words: the list asks for the English one.
           const word = (await this.suggest(userId, item.term, c.base, c.lang).catch(() => []))[0]
-          if (word) { item.translations = [item.term]; item.term = word }
+          if (word) { item.translations = [await this.lower(userId, item.term, c.base, c.lang, [word])]; item.term = word }
         } else item.translations = this.cleanTranslations((await this.suggest(userId, item.term, c.lang, c.base).catch(() => [])).slice(0, 1), c.base)
       }
     }))
+
+    // Capitals of a phone. One word is saved at once, a list has the time that is left.
+    const doubtful = items.filter((x) => !x.cased && x.translations.length && isDoubtful(x.term, c.lang) && !known(x.term))
+    const end = items.length > 1 ? until : performance.now() + this.moment
+    next = 0
+    let silent = 0
+    await Promise.all(Array.from({ length: 4 }, async () => {
+      // A service that does not answer is left alone.
+      while (next < doubtful.length && performance.now() < end && silent < 4) {
+        const x = doubtful[next++]!
+        const small = await within(end - performance.now(), this.writtenSmall(userId, x.term, c.lang, c.base, x.translations)).catch(() => { silent++; return null })
+        if (small) x.term = smallFirst(x.term, c.lang)
+      }
+    }))
+    for (const x of items) if (!x.cased && x.translations.length) x.term = this.capital(x.term, c.lang, c.base)
 
     return tx(this.db, () => {
       this.courseRow(userId, c.id) // it may have been deleted during the lookup
@@ -410,6 +434,7 @@ export class Store {
       const failed: NewWord[] = []
       const spoken: string[] = []
       const ids: number[] = []
+      const terms: string[] = []
       for (const x of items) {
         const norm = normalize(x.term, c.lang)
         const old = this.db.prepare('SELECT * FROM words WHERE course_id = ? AND norm = ?').get(c.id, norm) as unknown as WordRow | undefined
@@ -425,6 +450,7 @@ export class Store {
           this.db.prepare('INSERT INTO words (id, course_id, term, norm, translations, example, example_tr, example_src, reading, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
             .run(id, c.id, x.term, norm, JSON.stringify(x.translations), x.example, x.exampleTr, x.exampleSrc, x.reading, at)
           ids.push(id)
+          terms.push(x.term)
           spoken.push(x.term)
         }
       }
@@ -435,7 +461,7 @@ export class Store {
       const awards = this.checkAwards(userId)
       const next = added ? selectWords(this.candidates(this.user(userId), this.courseRow(userId, c.id)), 'learn').words : []
       if (added) this.enrichSoon()
-      return { added, merged, failed, soon: next.some((w) => ids.includes(w.id)), batch: at, ids, finishedQuests, awards, state: this.state(userId) }
+      return { added, merged, failed, soon: next.some((w) => ids.includes(w.id)), batch: at, ids, terms, finishedQuests, awards, state: this.state(userId) }
     })
   }
   private asked = new Map<number, { n: number; until: number }>()
@@ -444,17 +470,48 @@ export class Store {
    * one person asks without end. Throws like a service that does not answer.
    */
   async suggest(userId: number, q: string, from: string, to: string): Promise<string[]> {
+    if (!this.mayAsk(userId)) throw new Error('too many translations')
+    return this.suggester(q, from, to)
+  }
+  private mayAsk(userId: number): boolean {
     const now = this.now()
     let a = this.asked.get(userId)
     if (!a || a.until < now) {
       if (this.asked.size > 10_000) this.asked.clear()
       this.asked.set(userId, a = { n: 0, until: now + 86_400_000 })
     }
-    if (++a.n > TRANSLATIONS_PER_DAY) throw new Error('too many translations')
-    return this.suggester(q, from, to)
+    return ++a.n <= TRANSLATIONS_PER_DAY
   }
   /** Tells the languages apart. Made anew each time because tests swap the word lists. */
   get fit(): Fit { return new Fit(this.lexicon, this.finder?.dictionary ?? null) }
+  /** Whether a word typed with a capital is written small. Throws when the service does not answer. */
+  private async writtenSmall(userId: number, term: string, lang: string, to: string, translations: string[]): Promise<boolean | null> {
+    const w = await this.written(userId, term, lang, to)
+    return w && isSmall(w, lang, to, translations)
+  }
+  private async written(userId: number, term: string, lang: string, to: string): Promise<Written | null> {
+    return await this.finder?.written(term, lang, to, () => this.mayAsk(userId)) ?? null
+  }
+  /** Takes away a capital that does not belong to the word, see capitals.ts. `guess`: without evidence as well. */
+  async lower(userId: number, term: string, lang: string, to: string, translations: string[], guess = false): Promise<string> {
+    if (!isDoubtful(term, lang)) return term
+    const small = await within(this.moment, this.writtenSmall(userId, term, lang, to, translations)).catch(() => null)
+    return small ?? guess ? smallFirst(term, lang) : term
+  }
+  /** Gives "american" its capital. Most words are typed small, so only an answer that is there already counts. */
+  capital(term: string, lang: string, to: string): string {
+    if (!isPlain(term)) return term
+    try {
+      const w = this.finder?.keptWritten(term, lang, to)
+      return w ? withCapital(term, lang, w) : term
+    } catch { return term } // a damaged entry of the cache keeps nobody from saving
+  }
+  /** The word is known to have a capital wherever it stands: "Monday", "London". */
+  async isName(userId: number, word: string, lang: string, to: string): Promise<boolean> {
+    if (!isDoubtful(word, lang)) return false
+    const w = await within(this.moment, this.written(userId, word, lang, to)).catch(() => null)
+    return !!w && isName(w)
+  }
 
   private wordCount(userId: number): number {
     return (this.db.prepare('SELECT COUNT(*) AS n FROM words w JOIN courses c ON c.id = w.course_id WHERE c.user_id = ?').get(userId) as { n: number }).n
@@ -572,7 +629,7 @@ export class Store {
     const text = cut(q, 100)
     const old = this.db.prepare('SELECT id, term, translations FROM words WHERE course_id = ? AND norm = ?').get(c.id, normalize(text, c.lang)) as { id: number; term: string; translations: string } | undefined
     const found = this.finder ? await this.finder.lookup(text, c.lang, c.base) : { suggestions: await this.suggester(text, c.lang, c.base), spelling: null, reading: null, own: null, failed: false }
-    return { ...found, existing: old ? { id: old.id, term: old.term, translations: strings(old.translations) } : null }
+    return { ...found, ...(found.own?.length ? { asked: await this.lower(userId, text, c.base, c.lang, found.own) } : {}), existing: old ? { id: old.id, term: old.term, translations: strings(old.translations) } : null }
   }
   /** Called when the app is opened or the course changes: the next word will be one of this course. */
   warmUp(userId: number): void {
@@ -686,7 +743,7 @@ export class Store {
       // As a word to learn "勇敢的" is "勇敢"; the ending only shows that a translation is an adjective.
       const own = list(c.lang)?.[i]
       const term = (c.lang === 'zh' ? own?.replace(/(?<=..)的$/u, '') : own) ?? (await this.suggester(list('en')![i]!, 'en', c.lang).catch(() => []))[0]
-      return term ? { term: (await this.finder?.article(term, c.lang)) ?? term, translations: [tr] } : null
+      return term ? { term: (await this.finder?.article(term, c.lang)) ?? term, translations: [tr], cased: true } : null
     }))).filter((x) => x !== null)
   }
   nameUnit(userId: number, courseId: unknown, unit: unknown, name: unknown): void {

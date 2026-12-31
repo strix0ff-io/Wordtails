@@ -9,6 +9,7 @@ import { getLanguage } from '../shared/languages.ts'
 import { shareOf } from '../shared/list.ts'
 import { NEEDS_READING, transliterate } from '../shared/reading.ts'
 import { ARABIC_MARKS, foldAccents, normalize } from '../shared/text.ts'
+import { isDoubtful, isPlain, isWritten, smallFirst, writtenIn, type Written } from './capitals.ts'
 import { log } from './config.ts'
 import type { Db } from './db.ts'
 import type { Dictionary, Sense } from './dictionary.ts'
@@ -27,14 +28,14 @@ const mt = (code: string) => getLanguage(code).mt ?? code
 export interface Health { ok(service: string): void; fail(service: string, why: string): void }
 const silent: Health = { ok: () => undefined, fail: () => undefined }
 
-interface Google { main: string | null; dict: string[]; reading: string | null; spelling: string | null }
+interface Google { main: string | null; dict: string[]; reading: string | null; spelling: string | null; written: Written }
 interface Memory { segment: string; translation: string; match: number; quality: number }
 
 /** "ходил/а — ездил/а" and the like are notes of a translator, not translations. */
 const isNote = (t: string) => /[/()[\]{}@#|=]|\s[-–—]\s|\d{2,}/.test(t)
 
 /** `failed`: nothing was found, and a service that might have known did not answer. `unsure`: only one weak source says so. */
-export interface Translations { list: string[]; reading: string | null; spelling: string | null; failed: boolean; unsure?: boolean }
+export interface Translations { list: string[]; reading: string | null; spelling: string | null; failed: boolean; unsure?: boolean; /** How the service writes the word itself; only where it may matter. */ written?: Written }
 
 /** Languages written with the same characters. */
 const SHARED = ['ja', 'zh']
@@ -48,6 +49,8 @@ export class Finder {
   private health: Health
   /** Between a failed request and its repetition. */
   pause = 300
+  /** Requests under way: whoever asks the same meanwhile gets the same answer. */
+  private underway = new Map<string, Promise<unknown>>()
 
   constructor(db: Db, parts: { lexicon?: Lexicon | null; dictionary?: Dictionary | null; phrases?: Phrases | null; fetcher?: typeof fetch; health?: Health } = {}) {
     this.db = db
@@ -90,7 +93,10 @@ export class Finder {
 
   private async google(q: string, from: string, to: string): Promise<Google> {
     const p = new URLSearchParams([['client', 'dict-chrome-ex'], ['sl', mt(from)], ['tl', mt(to)], ['dt', 't'], ['dt', 'bd'], ['dt', 'rm'], ['dt', 'qca'], ['dj', '1'], ['q', q]])
-    const r = (await this.get('google', `https://clients5.google.com/translate_a/single?${p}`)) as { sentences?: unknown; spell?: { spell_res?: unknown }; dict?: unknown } | null
+    const url = `https://clients5.google.com/translate_a/single?${p}`
+    const asked = this.underway.get(url) ?? this.get('google', url).finally(() => this.underway.delete(url))
+    this.underway.set(url, asked)
+    const r = (await asked) as { sentences?: unknown; spell?: { spell_res?: unknown }; dict?: unknown } | null
     const dict = rows(r?.dict)
     const sentences = rows(r?.sentences)
     // Arabic verbs are taught in the present, "يكتب"; the service lists them in the past, as dictionaries do.
@@ -102,6 +108,7 @@ export class Finder {
       dict: entries.sort((a, b) => b.score - a.score).map((e) => e.word),
       reading: short(sentences.map((s) => str(s.src_translit)).join('').trim()),
       spelling: short(str(r?.spell?.spell_res)),
+      written: writtenIn(r?.dict, q, from),
     }
   }
   private async myMemory(q: string, from: string, to: string): Promise<{ sure: string[]; rest: string[] }> {
@@ -167,15 +174,18 @@ export class Finder {
     const q = text.replace(/\s+/g, ' ').trim().slice(0, 120)
     if (!q) return { list: [], reading: null, spelling: null, failed: false }
     await this.lexicon?.prepare(from, to)
+    // The spelling is kept with the translation, or alone when the translation is not kept.
+    const matters = from === 'de' || isDoubtful(q, from) || isPlain(q)
     // Case matters: "Arm" and "arm" are two words in German, and whoever asks first must not decide for both.
     // Answers kept from before are asked again where the rules have changed since.
     const strict = !['ru', 'en'].includes(to)
-    return this.cached(`${strict || from === 'ar' ? 'v5' : 'v4'}:${from}|${to}|${q}`, async () => {
+    return this.cached(this.cacheKey(q, from, to), async () => {
       const row = conceptRow(from).findIndex((t) => normalize(t, from) === normalize(q, from))
       const bundled = row >= 0 ? [conceptRow(to)[row]].filter((x): x is string => !!x) : []
       const senses = this.senses(q, from, to)
       const [g, m] = await Promise.allSettled([this.google(q, from, to), this.myMemory(q, from, to)] as const)
-      const google: Google = g.status === 'fulfilled' ? g.value : { main: null, dict: [], reading: null, spelling: null }
+      const google: Google = g.status === 'fulfilled' ? g.value : { main: null, dict: [], reading: null, spelling: null, written: { dict: false, forms: [] } }
+      const written = matters && g.status === 'fulfilled' ? { written: google.written } : {}
       const memory = m.status === 'fulfilled' ? m.value : { sure: [], rest: [] }
 
       // "Hand" is "hand" in English. A service that knows nothing answers with the word as well, so
@@ -239,7 +249,7 @@ export class Finder {
         const better = found.flatMap((t) => { const c = this.clean(t, q, from, to, same, names); return c ? [votes.get(keyOf(c)) ?? { text: c, from: new Set<string>(), weight: 0 }] : [] }).filter((v) => !asked || this.isBaseForm(v.text, to))
         if (better.length) sure.push(...better)
         // Nobody confirms it. A single word may still help if it is marked as a guess; a description of three words is mostly one of something else.
-        else if (this.count((alone ?? all[0]!).text, to) > this.count(q, from) + 1) return { value: { list: [], reading: google.reading, spelling: google.spelling, failed: false }, keep: g.status === 'fulfilled' && m.status === 'fulfilled' }
+        else if (this.count((alone ?? all[0]!).text, to) > this.count(q, from) + 1) return { value: { list: [], reading: google.reading, spelling: google.spelling, failed: false, ...written }, keep: g.status === 'fulfilled' && m.status === 'fulfilled' }
         else unsure = true
       }
       const list = (sure.length ? sure : alone ? [alone] : all.slice(0, 1)).map((v) => v.text)
@@ -251,9 +261,43 @@ export class Finder {
       if (to === 'ja') for (let i = list.length - 1; i >= 0; i--) if (list.some((t, k) => k !== i && this.dictionary?.read(t, 'ja') === list[i])) list.splice(i, 1)
       if (!list.length) for (const raw of memory.rest.slice(0, 2)) { const t = this.clean(raw, q, from, to); if (t) { list.push(t); break } }
       const broken = g.status === 'rejected' || m.status === 'rejected'
-      const value: Translations = { failed: broken && !list.length, list: distinct(list, to).slice(0, 5), reading: google.reading, spelling: google.spelling && normalize(google.spelling, from) !== normalize(q, from) ? google.spelling : null, ...(unsure && list.length ? { unsure } : {}) }
-      return { value, keep: list.length > 0 && !broken }
+      const value: Translations = { failed: broken && !list.length, list: distinct(list, to).slice(0, 5), reading: google.reading, spelling: google.spelling && normalize(google.spelling, from) !== normalize(q, from) ? google.spelling : null, ...(unsure && list.length ? { unsure } : {}), ...written }
+      const keep = list.length > 0 && !broken
+      if (!keep && value.written) this.keepWritten(q, from, to, value.written)
+      return { value, keep }
     })
+  }
+
+  private cacheKey(q: string, from: string, to: string): string { return `${!['ru', 'en'].includes(to) || from === 'ar' ? 'v5' : 'v4'}:${from}|${to}|${q}` }
+  private keepWritten(q: string, from: string, to: string, w: Written): void {
+    this.db.prepare('INSERT OR REPLACE INTO suggestions (key, value, at) VALUES (?, ?, ?)').run(`written:${from}|${to}|${q}`, JSON.stringify(w), Date.now())
+  }
+  /** How the service writes a word, as far as an earlier answer said so. */
+  keptWritten(q: string, from: string, to: string): Written | null {
+    for (const key of [this.cacheKey(q, from, to), `written:${from}|${to}|${q}`]) {
+      const hit = this.db.prepare('SELECT value FROM suggestions WHERE key = ?').get(key) as { value: string } | undefined
+      const kept = hit && JSON.parse(hit.value) as Translations | Written
+      const w = kept && 'list' in kept ? kept.written : kept
+      if (isWritten(w)) return w
+    }
+    return null
+  }
+  /** The same, but the service is asked once if need be and `may` allows it. Throws when it does not answer, and then nothing is kept. */
+  private async asWritten(q: string, from: string, to: string, may: () => boolean): Promise<Written | null> {
+    const kept = this.keptWritten(q, from, to)
+    if (kept || !may()) return kept
+    const w = (await this.google(q, from, to)).written
+    this.keepWritten(q, from, to, w)
+    return w
+  }
+  /** How a word is written that was typed with a capital, perhaps by accident. Null when `may` forbids to ask. */
+  async written(word: string, from: string, to: string, may: () => boolean): Promise<Written | null> {
+    const q = word.replace(/\s+/g, ' ').trim().slice(0, 120)
+    // Asked about "Laufen", the service knows only the noun; asked about "laufen", it knows both.
+    if (from === 'de') return this.asWritten(smallFirst(q, from), from, to, may)
+    const w = await this.asWritten(q, from, to, may)
+    // Between two languages other than English there is often no dictionary.
+    return w && !w.dict && from !== 'en' && to !== 'en' ? this.asWritten(q, from, 'en', may) : w
   }
 
   private count(text: string, lang: string): number { return new Fit(this.lexicon, this.dictionary).words(text, lang).length || 1 }

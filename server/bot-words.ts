@@ -8,6 +8,7 @@ import { CONTRACTIONS } from '../shared/english.ts'
 import { parseWordList, shareOf, type ParsedLine } from '../shared/list.ts'
 import '../shared/locales/index.ts'
 import { joinWords, normalize, splitTranslations } from '../shared/text.ts'
+import { END } from './capitals.ts'
 import { TIE, UNKNOWN } from './fit.ts'
 import type { CourseRow, Store, UserRow } from './store.ts'
 
@@ -39,12 +40,13 @@ interface Source {
   /** The sentence is in the learner's own language. */
   own?: boolean
 }
-interface Addition { term: string; translations?: string[]; example?: string; reading?: string; own?: boolean; from?: Source; /** Nothing is corrected. */ exact?: boolean }
+interface Addition { term: string; translations?: string[]; example?: string; reading?: string; own?: boolean; from?: Source; /** Nothing is corrected. */ exact?: boolean; /** A capital it has is known to be right. */ cased?: boolean }
 interface Pair { term: string; translations: string[]; example: string; reading: string; score: number }
 
 /** More buttons than this are no tidy keyboard. */
 const MAX_WORDS = 10
-const END = /[.!?…。！？؟]["»”)]*$/
+/** What stands in front of a word that does not begin a sentence. */
+const INSIDE = /[\p{L}\p{N},;:]\s*$/u
 
 /** Text of somebody else: an address or a @name in it must not become something to tap on. */
 const harmless = (s: string) => s.replace(/[\u202A-\u202E\u2066-\u2069]/g, '').replace(/(?<=[\p{L}\p{N}])\.(?=[\p{L}\p{N}])|:(?=\/\/)|@(?=\w)|(?<!\S)\/(?=\w)/gu, '$&\u2060')
@@ -189,14 +191,14 @@ export class ChatWords {
 
   // ---------------------------------------------------------------- a sentence
 
-  /** What is added for a word of a sentence: its dictionary form, without the capital of the first word. */
-  private entryOf(word: string, first: boolean, lang: string, base: string): { show: string; term: string } {
+  /** What is added for a word of a sentence: its dictionary form, without the capital of the first word unless it is a `name`. */
+  private entryOf(word: string, first: boolean, lang: string, base: string, name = false): { show: string; term: string } {
     const { lexicon, finder, fit } = this.store
     const { elided } = getLanguage(lang)
     const cut = /^(\p{L}+)['’](.+)$/u.exec(word)
     if (cut && elided?.includes(cut[1]!.toLowerCase())) word = cut[2]!
     const capital = word !== word.toLowerCase()
-    const low = first && capital && !(lang === 'en' && /^I(?:['’]|$)/.test(word)) && fit.of(word, lang) > 0 ? word.toLowerCase() : word
+    const low = first && capital && !name && !(lang === 'en' && /^I(?:['’]|$)/.test(word)) && fit.of(word, lang) > 0 ? word.toLowerCase() : word
     const n = normalize(word, lang)
     const senses = (w: string) => finder?.dictionary?.senses(w, lang, base) ?? []
     if (/['’]/.test(word)) {
@@ -208,7 +210,7 @@ export class ChatWords {
     const stem = bases.includes(n) || senses(n).length ? n : bases[0]!
     if (lang === 'de') {
       const pos = senses(stem)[0]?.pos
-      const noun = pos ? /^(?:substantiv|noun|eigenname|nachname|vorname|toponym)/i.test(pos) : capital && !first
+      const noun = capital && name || (pos ? /^(?:substantiv|noun|eigenname|nachname|vorname|toponym)/i.test(pos) : capital && !first)
       const term = noun && capital ? stem.charAt(0).toUpperCase() + stem.slice(1) : stem === n ? (capital && !first ? word : low.toLowerCase()) : stem
       return { show: noun && capital ? word : low, term: stem === n && noun && capital ? word : term }
     }
@@ -218,17 +220,22 @@ export class ChatWords {
   }
 
   /** A sentence: which of its words is worth learning? */
-  private offer(u: UserRow, c: CourseRow, text: string, own: boolean): Reply {
+  private async offer(u: UserRow, c: CourseRow, text: string, own: boolean): Promise<Reply> {
     const [lang, other] = own ? [c.base, c.lang] : [c.lang, c.base]
     const { lexicon } = this.store
     const listed = !!lexicon?.has(lang)
     const seen = new Set<string>()
     let at = 0
-    const list = this.store.fit.words(text, lang).flatMap((w) => {
+    const words = this.store.fit.words(text, lang).map((w) => {
       const i = text.indexOf(w, at)
-      const first = !/[\p{L}\p{N},;:]/u.test(text.slice(0, i).trimEnd().slice(-1))
       at = i + w.length
-      const e = this.entryOf(w, first, lang, other)
+      return { w, first: !INSIDE.test(text.slice(0, i)) }
+    })
+    // "Monday was cold": some words begin a sentence with a capital of their own.
+    const begins = [...new Set(words.filter((x) => x.first && !/['’]/.test(x.w)).map((x) => x.w))].slice(0, 3)
+    const names = new Set((await Promise.all(begins.map(async (w) => (await this.store.isName(u.id, w, lang, other)) ? [w] : []))).flat())
+    const list = words.flatMap(({ w, first }) => {
+      const e = this.entryOf(w, first, lang, other, names.has(w))
       const key = normalize(e.term, lang)
       if (!key || seen.has(key)) return []
       seen.add(key)
@@ -278,8 +285,10 @@ export class ChatWords {
     // Chinese and Japanese share their characters: what one of them does not know may be a word of the other.
     if (!options.length && !given.length && !x.own && !x.exact && shareOf(term, getLanguage(c.base).script) > 0.5) { const r = await this.add(u, c, { ...x, own: true, exact: true, example: '' }); if (r.card?.kind === 'word') return r }
     let translations = given
-    // "Awkward" at the start of a message is "awkward"; "London" stays "London".
-    if (!given.length && lang !== 'de' && /^\p{Lu}[^\p{Lu}]*$/u.test(term) && term.length > 1 && !END.test(term) && options[0] && options[0] === options[0].toLowerCase() && (options[0] !== options[0].toUpperCase() || !fit.name(term, lang))) term = term.charAt(0).toLowerCase() + term.slice(1)
+    // Telegram begins every message with a capital. Where the service does not say how it is written, the
+    // translation tells: "Awkward" becomes "awkward", "London" stays "London".
+    if (!given.length && !x.cased) term = await this.store.lower(u.id, term, lang, x.own ? c.lang : c.base, options.slice(0, 1), lang !== 'de' && term.length > 1 && !!options[0] && options[0] === options[0].toLowerCase())
+    if (!given.length && !x.own) term = this.store.capital(term, lang, c.base)
     const own = x.own ? term : undefined
     if (x.own) {
       // The message was in the learner's own language: "how do you say it?"
@@ -292,9 +301,9 @@ export class ChatWords {
     const fresh = translations.filter((a) => !old?.translations.some((b) => normalize(a, c.base) === normalize(b, c.base)))
     if (!translations.length) translations = old?.translations ?? options.slice(0, 1)
     if (!translations.length) return back(t.unknown(asked))
-    const r = await this.store.addWords(u.id, c.id, [{ term, translations, example: x.own ? '' : x.example ?? '', reading: x.reading ?? '' }])
+    const r = await this.store.addWords(u.id, c.id, [{ term, translations, example: x.own ? '' : x.example ?? '', reading: x.reading ?? '', cased: !x.own && (x.cased || !given.length) }])
     const w = this.saved(u, c, r.ids, term)
-    const card: WordCard = { kind: 'word', id: w.id, course: c.id, created: r.added > 0, options, ...(own ? { own } : {}), ...(typed ? { typed } : {}), ...(!x.own && term !== asked ? { raw: asked } : {}), ...(x.from ? { from: x.from } : {}) }
+    const card: WordCard = { kind: 'word', id: w.id, course: c.id, created: r.added > 0, options, ...(own ? { own } : {}), ...(typed ? { typed } : {}), ...(!x.own && w.term !== asked ? { raw: asked } : {}), ...(x.from ? { from: x.from } : {}) }
     const tr = joinWords(w.translations, c.base)
     const text = [note, r.added ? (x.from && !x.own && x.example ? t.picked : t.added)(w.term, tr) : (fresh.length ? t.knownMore : t.known)(w.term, tr)].filter(Boolean).join('\n\n')
     return { text, buttons: this.wordButtons(u, card, w.term, w.translations), card }
@@ -342,7 +351,8 @@ export class ChatWords {
       }
       const c = this.store.courseRows(u.id).find((x) => x.lang === s.lang)!
       // Translations into a language the other one does not read are looked up anew.
-      const words = c.base === s.base ? s.words : s.words.map((w) => ({ ...w, translations: [], exampleTr: '' }))
+      // Its owner has them written the way they should be.
+      const words = c.base === s.base ? s.words.map((w) => ({ ...w, cased: true })) : s.words.map((w) => ({ ...w, translations: [], exampleTr: '', cased: true }))
       const r = await this.store.addWords(u.id, c.id, words, c.base !== s.base).catch((e: unknown) => { if (!before) this.store.deleteCourse(u.id, c.id); throw e })
       const failed = r.failed.map((f) => f.term)
       const text = [r.added ? t.list(r.added, this.name(c.lang, u.lang)) : r.merged ? t.listKnown(r.merged) : t.listNone, ...(failed.length ? [t.noTranslation(joinWords(failed.slice(0, 30), c.lang))] : [])].join('\n\n')
@@ -360,7 +370,9 @@ export class ChatWords {
       const c = courses.find((x) => x.id === card.course)
       if (action !== 'take' || !word || !c) return null
       const { kind: _, course: __, ...from } = card
-      const r = await this.add(u, c, { term: word, own: card.own, example: all || card.own ? '' : card.text, exact: true, from })
+      // A capital in the middle of a sentence belongs to a name, and a whole sentence has one of its own.
+      const cased = all ? END.test(card.text) : card.text.split(card.words[Number(arg)]!).slice(0, -1).some((before) => INSIDE.test(before))
+      const r = await this.add(u, c, { term: word, cased, own: card.own, example: all || card.own ? '' : card.text, exact: true, from })
       // Only now is it known that the word is in the bag.
       if (!all && r.card?.kind === 'word') r.card.from = { ...from, ids: { ...from.ids, [Number(arg)]: 1 } }
       return r

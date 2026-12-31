@@ -125,12 +125,12 @@ function One({ compact }: { compact?: boolean }) {
         if (draftOf(c.id).term.trim() !== term) return
       }
       let now = draftOf(c.id)
-      if (!splitTranslations(now.tr).length && known?.own?.[0] && !known.unsure) { change = answerOwn(now, known.own[0]); now = { ...now, ...change } }
+      if (!splitTranslations(now.tr).length && known?.own?.[0] && !known.unsure) { change = answerOwn(now, known.own[0], known.asked); now = { ...now, ...change } }
       const translations = splitTranslations(now.tr)
       if (!translations.length) { setError(known?.failed ? '' : w.needTr); second.current?.focus(); return }
       const r = await api.addWords(c.id, [{ term: now.term.trim(), translations, example: now.example.trim(), exampleTr: now.exampleTr, exampleSrc: now.exampleSrc, reading: now.reading.trim() }])
       if (r.failed.length) { state.value = r.state; setError(w.needTr); second.current?.focus(); return }
-      celebrate(r, now.term.trim())
+      celebrate(r, r.terms[0] ?? now.term.trim())
       // The next word may have been started while this one was on its way.
       if (draftOf(c.id).term.trim() === term) { set(CLEARED); setFound(null); setPhrases([]); setArticle(null); setShowExample(false) }
       setError('')
@@ -149,7 +149,7 @@ function One({ compact }: { compact?: boolean }) {
       {found?.spelling && <button type="button" id="spelling" class="note ask-fix" onClick={() => rename(retype(d, found.spelling!, c.base))}>{w.didYouMean}{gapAfter(w.didYouMean)}<Word lang={c.lang} class="b">{found.spelling}</Word>{questionMark(lang.value)}</button>}
       {found?.own && !found.failed && <div id="own-word" class="note own-word">
         <span>{found.own.length ? w.ownWord(word, nameOf(c.lang)) : w.ownNone(word)}</span>
-        {found.own.length > 0 && <span class="own-list">{found.own.map((x) => <button type="button" key={x} class="chip" onClick={() => rename(answerOwn(d, x))}><Word lang={c.lang}>{x}</Word></button>)}</span>}
+        {found.own.length > 0 && <span class="own-list">{found.own.map((x) => <button type="button" key={x} class="chip" onClick={() => rename(answerOwn(d, x, found.asked))}><Word lang={c.lang}>{x}</Word></button>)}</span>}
       </div>}
       {article && normalize(article, c.lang) !== normalize(d.term, c.lang) && <button type="button" id="article" class="note" onClick={() => rename({ term: article })}>{w.withArticle}{gapAfter(w.withArticle)}<Word lang={c.lang} class="b">{article}</Word></button>}
       {found?.existing && <p id="known" class="note known">{w.known(found.existing.term, joinWords(found.existing.translations, c.base))}</p>}

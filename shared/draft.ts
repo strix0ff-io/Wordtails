@@ -77,5 +77,5 @@ export function choosePhrase(d: Draft, p: Phrase, first: string | undefined, bas
   const alone = !parts.length || (!!d1.filled && d1.tr === d1.filled)
   return { ...phrase, tr: alone ? p.meaning : joinWords([...parts, p.meaning], base), app: alone ? [p.meaning] : [...(d1.app ?? []), p.meaning], filled: '', meant: p.meaning }
 }
-/** The word was typed in the learner's own language: the offered one takes its place. */
-export const answerOwn = (d: Draft, word: string): Change => ({ ...CLEARED, term: word, tr: d.term.trim(), app: [d.term.trim()] })
+/** The word was typed in the learner's own language: the offered one takes its place. `asked` is the typed one as it is saved. */
+export const answerOwn = (d: Draft, word: string, asked = d.term.trim()): Change => ({ ...CLEARED, term: word, tr: asked, app: [asked] })
