@@ -219,13 +219,18 @@ test('a service that fails never keeps a word from being saved, and the failure 
   }
 })
 
-test('one word waits only a moment, and what comes later is there the next time', async () => {
-  const x = setup('en', 'ru', async (k) => { await new Promise((r) => setTimeout(r, 150)); return body(ANSWERS[k]!) })
+test('one word waits only a moment, and what comes later is there the next time', { timeout: 30_000 }, async () => {
+  let answer = () => {}
+  const later = new Promise<void>((go) => { answer = go })
+  const x = setup('en', 'ru', async (k) => { await later; return body(ANSWERS[k]!) })
   x.store.moment = 30
   const began = performance.now()
   assert.equal(await x.add('Umbrella', 'зонтик'), 'Umbrella')
-  assert.ok(performance.now() - began < 140, `${performance.now() - began} ms`)
+  // A list would wait for 12 seconds.
+  assert.ok(performance.now() - began < 5000, `${performance.now() - began} ms`)
+  answer()
   await new Promise((r) => setTimeout(r, 200))
+  x.store.moment = 60_000
   x.store.deleteWord(1, x.store.words(1, x.course)[0]!.id)
   assert.equal(await x.add('Umbrella', 'зонтик'), 'umbrella')
   assert.equal(x.asked.length, 1)
@@ -251,17 +256,19 @@ test('a pasted list: only words with a capital are asked for, four at a time', a
   assert.ok(most <= 4, `${most} at once`)
 })
 
-test('a pasted list ends with its time, with the translations of the day and with a dead service', async () => {
+test('a pasted list ends with its time, with the translations of the day and with a dead service', { timeout: 30_000 }, async () => {
   const list = (n: number) => Array.from({ length: n }, (_, i) => ({ term: `Thing${String.fromCharCode(97 + i % 26, 97 + Math.floor(i / 26))}`, translations: [`вещь ${i}`] }))
   const small = (k: string) => body({ main: 'вещь', dict: [['noun', k.split('|')[2]!.toLowerCase(), [e('вещь', 'thing')]]] })
   const lowered = (terms: string[]) => terms.filter((t) => t.startsWith('t')).length
 
-  const slow = setup('en', 'ru', async (k) => { await new Promise((r) => setTimeout(r, 40)); return small(k) })
-  slow.store.patience = 100
+  // Four answers come at once and the others never.
+  let n = 0
+  const slow = setup('en', 'ru', (k) => (n++ < 4 ? small(k) : new Promise(() => undefined)))
+  slow.store.patience = 1000
   const began = performance.now()
   const r = await slow.store.addWords(1, slow.course, list(60))
-  assert.ok(performance.now() - began < 400, `${performance.now() - began} ms`)
-  assert.ok(r.added === 60 && lowered(r.terms) >= 4 && lowered(r.terms) < 60)
+  assert.ok(performance.now() - began < 5000, `${performance.now() - began} ms`)
+  assert.deepEqual([r.added, lowered(r.terms)], [60, 4])
 
   const eager = setup('en', 'ru', small)
   for (let i = 0; i < TRANSLATIONS_PER_DAY - 10; i++) await eager.store.suggest(1, 'x', 'en', 'ru').catch(() => [])

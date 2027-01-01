@@ -65,10 +65,10 @@ test('without the file the site is asked, and its sentences are ranked the same 
   await assert.rejects(new Phrases(dir, openDb(':memory:'), offline).search('bank', 'en', 'ru', []), /offline/)
 })
 
-test('statements and date formatters are reused: forgotten ones used to stop the server', () => {
+test('statements and date formatters are reused: forgotten ones used to stop the server', (t) => {
   const db = openDb(':memory:')
   assert.equal(db.prepare('SELECT 1 AS x'), db.prepare('SELECT 1 AS x'))
-  const t = performance.now()
-  for (let i = 0; i < 2000; i++) endOfLocalDay(Date.UTC(2026, 4, 4) + i, 'Europe/Moscow')
-  assert.ok(performance.now() - t < 1500)
+  const made = t.mock.method(Intl, 'DateTimeFormat')
+  for (let i = 0; i < 20; i++) endOfLocalDay(Date.UTC(2026, 4, 4) + i, 'Asia/Tokyo')
+  assert.equal(made.mock.callCount(), 1)
 })

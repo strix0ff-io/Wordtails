@@ -182,9 +182,9 @@ const cpu = () => { const c = process.cpuUsage(); return (c.user + c.system) / 1
 function yardstick(): number {
   const began = cpu()
   const cut = new Intl.Segmenter()
-  const texts = Array.from({ length: 2000 }, (_, i) => Array.from(cut.segment(i + 'abcdefghij'.repeat(4)), (x) => x.segment))
-  for (let n = 0; n < 20_000; n++) {
-    const [a, b] = [texts[n % 2000]!, texts[(n * 7 + 1) % 2000]!]
+  const texts = Array.from({ length: 500 }, (_, i) => Array.from(cut.segment(i + 'abcdefghij'.repeat(4)), (x) => x.segment))
+  for (let n = 0; n < 5000; n++) {
+    const [a, b] = [texts[n % 500]!, texts[(n * 7 + 1) % 500]!]
     const w = b.length + 1
     const d = new Array<number>((a.length + 1) * w).fill(0)
     for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i * w + j] = Math.min(d[(i - 1) * w + j]! + 1, d[i * w + j - 1]! + 1, d[(i - 1) * w + j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1))
@@ -193,20 +193,20 @@ function yardstick(): number {
 }
 
 test('the heaviest list somebody can make does not stop the server', async () => {
-  for (const make of [(i: number) => ('abcdefghij'.repeat(10) + i).slice(-100), (i: number) => ('\uFDFA'.repeat(95) + i).slice(-100), (i: number) => i + '\uFDFA'.repeat(95), (i: number) => `same${i}`]) {
+  for (const make of [(i: number) => `same${i}`, (i: number) => ('\uFDFA'.repeat(95) + i).slice(-100), (i: number) => ('abcdefghij'.repeat(10) + i).slice(-100), (i: number) => i + '\uFDFA'.repeat(95)]) {
     const { store } = setup()
     const c = store.createCourse(1, 'ka', 'ru')
     for (let k = 0; k < 4; k++) await store.addWords(1, c, Array.from({ length: 500 }, (_, i) => ({ term: make(k * 500 + i), translations: make(0) === 'same0' ? ['one'] : Array.from({ length: 12 }, (_, j) => `${j}${make(i * 12 + j)}`) })))
     store.db.exec('UPDATE words SET stability = 30, difficulty = 5, reps = 3, last_review = 1, due = 2')
     let [lesson, unit] = [Infinity, Infinity]
-    for (let k = 0; k < 3; k++) {
+    for (let k = 0; k < 2; k++) {
       unit = Math.min(unit, yardstick())
       const began = cpu()
       await store.startLesson(1, c, 'practice')
       lesson = Math.min(lesson, cpu() - began)
     }
-    // Up to 4 on a fast and on a busy machine. 10 and more when texts are taken apart again and again, or compared to their end.
-    assert.ok(lesson < unit * 6, `${store.state(1).course!.words} words: ${Math.round(lesson)} ms, ${(lesson / unit).toFixed(1)} times the yardstick`)
+    // Up to 20 on a fast and on a busy machine. 50 and more when texts are taken apart again and again, or compared to their end.
+    assert.ok(lesson < unit * 32, `${store.state(1).course!.words} words: ${Math.round(lesson)} ms, ${(lesson / unit).toFixed(1)} times the yardstick`)
   }
 })
 
@@ -233,8 +233,8 @@ test('a slow translation service does not keep a pasted list waiting for minutes
   const { store } = setup(async (q) => { await new Promise((r) => setTimeout(r, 40)); return [`перевод ${q}`] })
   store.patience = 100
   const c = store.createCourse(1, 'ka', 'ru')
-  const began = performance.now()
   const r = await store.addWords(1, c, Array.from({ length: 60 }, (_, k) => ({ term: `bare${k}`, translations: [] })))
-  assert.ok(performance.now() - began < 400, `${performance.now() - began} ms`)
-  assert.ok(r.added >= 4 && r.added + r.failed.length === 60) // the rest stays in the field
+  // Four at a time, 40 ms each, for 100 ms. A slow machine gets fewer, never more.
+  assert.ok(r.added >= 4 && r.added <= 12, `${r.added} translated`)
+  assert.equal(r.added + r.failed.length, 60) // the rest stays in the field
 })

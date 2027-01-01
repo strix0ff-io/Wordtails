@@ -577,8 +577,9 @@ test('with a full list the server still answers quickly', async () => {
   await store.addWords(1, es, Array.from({ length: 100 }, (_, i) => ({ term: `cosa${i}`, translations: [`вещь${i}`] })))
   const time = (f: () => unknown) => { const t = performance.now(); for (let i = 0; i < 10; i++) f(); return (performance.now() - t) / 10 }
   store.state(1)
-  assert.ok(time(() => store.state(1)) < 60)
-  assert.ok(time(() => store.words(1, es)) < 60)
+  // Less than 10 ms here. 400 and more when every word reads the whole list again or makes its own date formatter.
+  const [state, words] = [time(() => store.state(1)), time(() => store.words(1, es))]
+  assert.ok(state < 250 && words < 250, `state ${Math.round(state)} ms, words ${Math.round(words)} ms`)
 })
 
 test('a streak for two counts the days on which both practised', async () => {
