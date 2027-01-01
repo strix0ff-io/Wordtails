@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import type { FinishResponse } from '../../../shared/api.ts'
 import { canAppeal, grade, type Graded } from '../../../shared/grade.ts'
 import { BET_LESSON_MAX, BET_LOSS, BETS } from '../../../shared/economy.ts'
@@ -10,7 +10,7 @@ import type { Moment } from '../../../shared/lines/index.ts'
 import { gapAfter } from '../../../shared/text.ts'
 import { SCENARIO_HOST, type Answer, type Bet, type Exercise, type Lesson, type MatchEx, type Mood, type Response, type Who, type WordNote } from '../../../shared/types.ts'
 import { ButtonCoin, Check, Close } from '../icons.tsx'
-import { preload, sfx } from '../sound.ts'
+import { hush, preload, sfx } from '../sound.ts'
 import { lesson as current, line, nameOf, refresh, report, state, t, toast } from '../store.ts'
 import { guardClose, haptic, pushBack } from '../tg.ts'
 import { Actor, Btn, Face, Says, SheetBox, SpeakBtn, Word } from '../ui.tsx'
@@ -96,6 +96,8 @@ export function LessonScreen({ lesson, from, onTrial, onLeave }: { lesson: Lesso
   // Left after the last answer and before the results: there is nothing to ask, only to send.
   useEffect(() => { if (!queue[pos]) void send() }, [])
   useEffect(() => (done ? undefined : pushBack(() => setLeaving(true))), [done])
+  // A recording belongs to the exercise that asked for it. An answer leaves `item` as it is, "I know this" replaces it.
+  useLayoutEffect(() => { hush(); return hush }, [item])
 
   const send = async () => {
     // The first minute is for trying things out: nothing to count and nobody to tell.

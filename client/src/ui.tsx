@@ -88,13 +88,19 @@ export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boo
 
 export function SpeakBtn({ wordId, big, small, auto, rate, children, onFail, after = 350 }: { wordId: number; big?: boolean; small?: boolean; auto?: boolean; rate?: number; children?: ComponentChildren; onFail?: () => void; after?: number }) {
   const [playing, setPlaying] = useState(false)
+  const taps = useRef(0)
   const play = async () => {
+    const mine = ++taps.current
+    // A second tap calls off the first one, and the button belongs to the second.
+    const rest = () => { if (mine === taps.current) setPlaying(false) }
     setPlaying(true)
-    const ok = await speak(wordId, rate)
-    setTimeout(() => setPlaying(false), 700)
-    if (!ok) onFail?.()
+    const heard = await speak(wordId, rate)
+    if (heard === 'cancelled') { rest(); return }
+    setTimeout(rest, 700)
+    if (heard === 'failed') onFail?.()
   }
-  useEffect(() => { if (auto) { const x = setTimeout(() => void play(), after); return () => clearTimeout(x) } return undefined }, [wordId])
+  // Not `useEffect`: that one tidies up a moment after the button is gone, and the timer could still go off in between.
+  useLayoutEffect(() => { if (auto) { const x = setTimeout(() => void play(), after); return () => clearTimeout(x) } return undefined }, [wordId])
   return (
     <button type="button" class={`speak ${big ? 'big' : ''} ${small ? 'small' : ''} ${playing ? 'playing' : ''}`} aria-label={t.value.common.play} onClick={(e) => { e.stopPropagation(); haptic.tap(); void play() }}>
       {children ?? <Speaker size={big ? 52 : small ? 20 : 26} />}

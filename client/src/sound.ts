@@ -68,19 +68,30 @@ const load = (wordId: number) => {
 export const preload = (wordIds: number[]) => { for (const id of new Set(wordIds)) load(id).catch(() => undefined) }
 
 let current: AudioBufferSourceNode | null = null
-/** Resolves to false when there is nothing to hear. */
-export async function speak(wordId: number, rate = 1): Promise<boolean> {
+let wanted = new AbortController()
+/** Stops the recording that plays and calls off the one that is still on its way. Its download goes on, for later. */
+export function hush(): void {
+  wanted.abort()
+  try { current?.stop() } catch { /* already over */ }
+  current = null
+}
+/** `failed`: there is nothing to hear. `cancelled`: nobody waits for it any more, because of `hush` or a newer request. */
+export async function speak(wordId: number, rate = 1): Promise<'played' | 'failed' | 'cancelled'> {
+  hush()
+  const mine = wanted = new AbortController()
+  // A button must not wait for a slow download that no longer concerns it.
+  const calledOff = new Promise<null>((go) => mine.signal.addEventListener('abort', () => go(null)))
   try {
-    const buf = await load(wordId)
+    const buf = await Promise.race([load(wordId), calledOff])
+    if (!buf || mine.signal.aborted) return 'cancelled'
     const c = audio()
-    try { current?.stop() } catch { /* already over */ }
     const s = c.createBufferSource()
     s.buffer = buf
     s.playbackRate.value = rate
     s.connect(c.destination)
     s.start()
     current = s
-    return true
-  } catch { return false }
+    return 'played'
+  } catch { return mine.signal.aborted ? 'cancelled' : 'failed' }
 }
 export const forgetAudio = (wordId: number) => cache.delete(wordId)
