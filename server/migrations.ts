@@ -3,6 +3,8 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import type { DatabaseSync } from 'node:sqlite'
+import { repairLetters } from '../shared/lookalikes.ts'
+import { normalize } from '../shared/text.ts'
 
 // Changes to the schema since the first release. `SCHEMA` in db.ts describes version 0 and stays
 // as it was: a column added there would never reach a database that already exists. Every step
@@ -10,6 +12,31 @@ import type { DatabaseSync } from 'node:sqlite'
 // Only add to the end. New columns need a default, so that the previous release can still run.
 
 type Step = string | ((db: DatabaseSync) => void)
+
+interface Spelling { term: string; norm: string; translations: string; alts: string }
+/**
+ * Repairs look-alike letters of other alphabets in the words of one course and returns the words
+ * that have changed. A word whose repaired form is on the list already stays as it is.
+ */
+function respell<T extends Spelling>(words: T[], lang: string, base: string): T[] {
+  const taken = new Set(words.map((w) => w.norm))
+  return words.flatMap((w) => {
+    const term = repairLetters(w.term, lang)
+    const norm = term === w.term ? w.norm : normalize(term, lang)
+    if (norm !== w.norm && taken.has(norm)) return []
+    /** Two spellings of one answer may have become the same, or an accepted one the word itself. */
+    const list = (json: string, code: string, seen: string[]) => {
+      const old = JSON.parse(json) as string[]
+      const now = old.map((x) => repairLetters(x, code))
+      if (norm === w.norm && now.every((x, i) => x === old[i])) return json
+      return JSON.stringify(now.filter((x) => { const n = normalize(x, code); return !seen.includes(n) && seen.push(n) }))
+    }
+    const next = { ...w, term, norm, translations: list(w.translations, base, []), alts: list(w.alts, lang, [norm]) }
+    if (next.term === w.term && next.translations === w.translations && next.alts === w.alts) return []
+    taken.add(norm)
+    return [next]
+  })
+}
 
 export const MIGRATIONS: Step[] = [
   // 1: answers the user vouched for, lessons left half-way, courses that can be brought back
@@ -59,6 +86,20 @@ export const MIGRATIONS: Step[] = [
    INSERT INTO ids SELECT 'courses', 1000 + MAX(COALESCE((SELECT MAX(id) FROM courses), 0), COALESCE((SELECT MAX(id) FROM deleted_courses), 0));
    INSERT INTO ids SELECT 'words', 1000 + MAX(COALESCE((SELECT MAX(id) FROM words), 0), COALESCE((SELECT MAX(json_extract(w.value, '$.id')) FROM deleted_courses d, json_each(d.data, '$.words') w), 0));
    CREATE TABLE bot_updates (id INTEGER PRIMARY KEY, data TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0) STRICT;`,
+  // 7: words with look-alike letters of another alphabet, such as a Cyrillic "c" in "completely"
+  (db) => {
+    const write = db.prepare('UPDATE words SET term = ?, norm = ?, translations = ?, alts = ? WHERE id = ?')
+    for (const c of db.prepare('SELECT id, lang, base FROM courses').all() as { id: number; lang: string; base: string }[]) {
+      const words = db.prepare('SELECT id, term, norm, translations, alts FROM words WHERE course_id = ? ORDER BY id').all(c.id) as unknown as (Spelling & { id: number })[]
+      for (const w of respell(words, c.lang, c.base)) write.run(w.term, w.norm, w.translations, w.alts, w.id)
+    }
+    // A deleted course can still be brought back.
+    for (const d of db.prepare("SELECT id, data FROM deleted_courses WHERE json_extract(data, '$.course.base') IS NOT NULL").all() as { id: number; data: string }[]) {
+      const data = JSON.parse(d.data) as { course: { lang: string; base: string }; words: (Spelling & { id: number })[] }
+      const better = new Map(respell(data.words, data.course.lang, data.course.base).map((w) => [w.id, w]))
+      if (better.size) db.prepare('UPDATE deleted_courses SET data = ? WHERE id = ?').run(JSON.stringify({ ...data, words: data.words.map((w) => better.get(w.id) ?? w) }), d.id)
+    }
+  },
 ]
 
 export const schemaVersion = (db: DatabaseSync): number => (db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version

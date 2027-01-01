@@ -18,6 +18,7 @@ import '../shared/locales/index.ts'
 import { buildLesson, buildTrial, findGap, makeExercise, possibleScenarios, seeded, selectWords, stripLead, STUBBORN, type Candidate } from '../shared/lesson.ts'
 import { NEEDS_READING } from '../shared/reading.ts'
 import { alreadyKnown, baseStrength, isDue, lessonGrade, retrievability, review, strength, WEIGHTS, type Evidence, type Memory } from '../shared/srs.ts'
+import { repairLetters } from '../shared/lookalikes.ts'
 import { normalize, splitTranslations } from '../shared/text.ts'
 import { milestoneOf, nextScene } from '../shared/story/index.ts'
 import { THEME_IDS } from '../shared/themes.ts'
@@ -71,6 +72,8 @@ function cut(s: unknown, n: number): string {
 
 const mistakesOf = (w: { mistakes: string }) => (JSON.parse(w.mistakes) as Mistake[]).filter((x) => typeof x.given === 'string')
 const strings = (json: string) => JSON.parse(json) as string[]
+/** A word without a translation may turn out to be one of the learner's own language. */
+const repairBare = (term: string, c: { lang: string; base: string }) => { const own = repairLetters(term, c.lang); return own === term ? repairLetters(term, c.base) : own }
 
 /** New words from the last days get half of the places in a lesson. */
 const RECENT = 3 * 86_400_000
@@ -389,7 +392,9 @@ export class Store {
     await this.lexicon?.prepare(c.lang, c.base)
     const items = input.map((raw) => {
       const x = (raw ?? {}) as Partial<NewWord>
-      return { term: cut(x.term, 100), translations: this.cleanTranslations(x.translations, c.base), cased: x.cased === true, ...this.extras(x) }
+      const translations = this.cleanTranslations(x.translations, c.base)
+      const term = cut(x.term, 100)
+      return { term: translations.length ? repairLetters(term, c.lang) : repairBare(term, c), translations, cased: x.cased === true, ...this.extras(x) }
     }).filter((x) => x.term)
     if (!items.length) throw new AppError('need-term')
 
@@ -562,13 +567,13 @@ export class Store {
     }
   }
 
-  private cleanTranslations(list: unknown, base: string): string[] {
+  private cleanTranslations(list: unknown, lang: string): string[] {
     if (!Array.isArray(list)) return []
     const seen = new Set<string>()
     const out: string[] = []
     let room = MAX_MEANINGS
-    for (const t of list.slice(0, 100).flatMap((x) => splitTranslations(cut(x, 200)))) {
-      const n = normalize(t, base)
+    for (const t of list.slice(0, 100).flatMap((x) => splitTranslations(repairLetters(cut(x, 200), lang)))) {
+      const n = normalize(t, lang)
       if (!n || seen.has(n)) continue
       if ((room -= t.length) < 0 && out.length) break
       seen.add(n)
@@ -586,7 +591,9 @@ export class Store {
   }
   updateWord(userId: number, wordId: unknown, input: Partial<NewWord>): void {
     const w = this.wordRow(userId, wordId)
-    const term = input.term === undefined ? w.term : cut(input.term, 100)
+    const typed = input.term === undefined ? w.term : cut(input.term, 100)
+    // The form sends the word along with every change. One that could not be repaired because its twin is on the list stays editable.
+    const term = typed === w.term ? typed : repairLetters(typed, w.lang)
     const translations = input.translations === undefined ? (JSON.parse(w.translations) as string[]) : this.cleanTranslations(input.translations, w.base)
     const same = input.example === undefined || cut(input.example, 300) === w.example
     const extra = same ? { example: w.example, exampleTr: w.example_tr, exampleSrc: w.example_src } : this.extras(input)
@@ -626,7 +633,7 @@ export class Store {
   async lookup(userId: number, courseId: unknown, q: unknown): Promise<Lookup> {
     const c = this.courseRow(userId, courseId)
     await this.lexicon?.prepare(c.lang, c.base)
-    const text = cut(q, 100)
+    const text = repairBare(cut(q, 100), c)
     const old = this.db.prepare('SELECT id, term, translations FROM words WHERE course_id = ? AND norm = ?').get(c.id, normalize(text, c.lang)) as { id: number; term: string; translations: string } | undefined
     const found = this.finder ? await this.finder.lookup(text, c.lang, c.base) : { suggestions: await this.suggester(text, c.lang, c.base), spelling: null, reading: null, own: null, failed: false }
     return { ...found, ...(found.own?.length ? { asked: await this.lower(userId, text, c.base, c.lang, found.own) } : {}), existing: old ? { id: old.id, term: old.term, translations: strings(old.translations) } : null }
@@ -640,12 +647,12 @@ export class Store {
   async phrases(userId: number, courseId: unknown, q: unknown): Promise<{ phrases: Phrase[] }> {
     const c = this.courseRow(userId, courseId)
     await this.lexicon?.prepare(c.lang, c.base)
-    const text = cut(q, 100)
+    const text = repairBare(cut(q, 100), c)
     return { phrases: this.finder && text ? await this.finder.examples(text, c.lang, c.base) : [] }
   }
   async article(userId: number, courseId: unknown, q: unknown): Promise<{ article: string | null }> {
     const c = this.courseRow(userId, courseId)
-    return { article: this.finder ? await this.finder.article(cut(q, 100), c.lang) : null }
+    return { article: this.finder ? await this.finder.article(repairBare(cut(q, 100), c), c.lang) : null }
   }
   /** Leaves a word out of lessons and reviews for a month. */
   snooze(userId: number, wordId: unknown, on: boolean): void {
@@ -877,7 +884,7 @@ export class Store {
       const w = this.db.prepare('SELECT * FROM words WHERE id = ? AND course_id = ?').get(a.wordId, lesson.courseId) as unknown as WordRow | undefined
       if (!w) continue
       const [column, old, lang] = a.side === 'term' ? ['alts', strings(w.alts), lesson.lang] as const : ['translations', strings(w.translations), lesson.base] as const
-      if (a.side === 'term' && normalize(a.text, lang) === w.norm) continue
+      if (a.side === 'term' && normalize(repairLetters(a.text, lang), lang) === w.norm) continue
       // A full list makes room: the new answer is the one the user has just asked for.
       const now = this.cleanTranslations([...old.slice(0, 11), cut(a.text, 100)], lang)
       this.db.prepare(`UPDATE words SET ${column} = ? WHERE id = ?`).run(JSON.stringify(now), w.id)

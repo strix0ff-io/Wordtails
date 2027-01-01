@@ -7,6 +7,7 @@ import { getLanguage } from '../shared/languages.ts'
 import { CONTRACTIONS } from '../shared/english.ts'
 import { parseWordList, shareOf, type ParsedLine } from '../shared/list.ts'
 import '../shared/locales/index.ts'
+import { repairLetters } from '../shared/lookalikes.ts'
 import { joinWords, normalize, splitTranslations } from '../shared/text.ts'
 import { END } from './capitals.ts'
 import { TIE, UNKNOWN } from './fit.ts'
@@ -112,7 +113,8 @@ export class ChatWords {
     if (!courses.length) return { text: t.noCourse, buttons: [], card: null }
     await this.store.lexicon?.prepare(...courses.flatMap((c) => [c.lang, c.base]))
     const text = raw.trim().slice(0, 8000).replace(/https?:\/\/\S+/g, ' ').trim()
-    const lines = text.split(/\r?\n/).filter((x) => /[\p{L}\p{N}]/u.test(x))
+    const langs = [...new Set(courses.flatMap((c) => [c.lang, c.base]))]
+    const lines = text.split(/\r?\n/).filter((x) => /[\p{L}\p{N}]/u.test(x)).map((x) => repairLetters(x, ...langs))
     if (!lines.length) return { text: t.nothing, buttons: [], card: null }
     return lines.length > 1 ? this.several(u, courses, lines) : this.one(u, courses, lines[0]!.trim())
   }
@@ -437,13 +439,13 @@ export class ChatWords {
   /** The entry a word has become: the new one, or the one that was there. The list may hold it shortened. */
   private saved(u: UserRow, c: CourseRow, ids: number[], term: string) {
     const all = this.store.words(u.id, c.id)
-    return all.find((x) => ids.includes(x.id)) ?? all.find((x) => normalize(x.term, c.lang) === normalize(term, c.lang))!
+    return all.find((x) => ids.includes(x.id)) ?? all.find((x) => normalize(x.term, c.lang) === normalize(repairLetters(term, c.lang), c.lang))!
   }
   /** Another word to learn for the same word of the own language. */
   private async swap(u: UserRow, card: WordCard, w: { id: number; term: string; reps: number }, term: string): Promise<Reply> {
     const t = this.t(u)
     const c = this.store.courseRows(u.id).find((x) => x.id === card.course)!
-    term = clip(term)
+    term = clip(repairLetters(term, c.lang))
     if (w.reps > 0) return { text: t.alreadyLearning(w.term), buttons: [], card }
     let created = card.created
     let ids: number[] = []
@@ -485,7 +487,7 @@ export class ChatWords {
       if (!c || !line || /\n/.test(text.trim()) || line.length > 100) return null
       await this.store.lexicon?.prepare(c.lang, c.base)
       const { kind: _, course: __, ...from } = card
-      return this.one(u, [c], line, from)
+      return this.one(u, [c], repairLetters(line, c.lang, c.base), from)
     }
     if (card.kind !== 'word') return null
     const w = this.store.findWord(u.id, card.id)
@@ -494,8 +496,9 @@ export class ChatWords {
     if (!w || !c || !list.length) return null
     await this.store.lexicon?.prepare(c.lang, c.base)
     if (card.own && card.created && !this.store.fit.own(list[0]!, c.lang, c.base)) return this.swap(u, card, w, list[0]!)
-    this.store.updateWord(u.id, w.id, { translations: list })
-    return { text: this.t(u).changed(w.term, joinWords(list, c.base)), buttons: this.wordButtons(u, card, w.term, list), card }
+    const translations = list.map((x) => repairLetters(x, c.base))
+    this.store.updateWord(u.id, w.id, { translations })
+    return { text: this.t(u).changed(w.term, joinWords(translations, c.base)), buttons: this.wordButtons(u, card, w.term, translations), card }
   }
 }
 

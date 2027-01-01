@@ -69,3 +69,46 @@ test('numbers given out after the migration are new to everything that remembers
   assert.equal((db.prepare('SELECT COUNT(*) AS n FROM words').get() as { n: number }).n, 1)
   db.close()
 })
+
+test('words with look-alike letters are repaired and lose nothing', () => {
+  const db = new DatabaseSync(old())
+  migrate(db, MIGRATIONS.slice(0, 6))
+  db.exec("INSERT INTO courses (id, user_id, lang, base, created_at) VALUES (4, 7, 'en', 'ru', 1000), (5, 7, 'uk', 'en', 1000)")
+  const add = db.prepare(`INSERT INTO words (id, course_id, term, norm, translations, alts, example, created_at, stability, difficulty, reps, lapses, last_review, due, unit, seen, right_count, learned, note, mistakes)
+    VALUES (?, ?, ?, ?, ?, ?, 'An example.', 1000, 12.5, 5, 4, 1, 2000, 3000, 2, 9, 8, 1, 'mine', '[{"given":"x","type":"typeTerm","n":1,"at":1}]')`)
+  const put = (id: number, course: number, term: string, translations: string[], alts: string[] = []) => add.run(id, course, term, term.toLowerCase(), JSON.stringify(translations), JSON.stringify(alts))
+  // \u0441 is the Cyrillic "c", \u043E the "o", \u0430 the "a", \u0456 the "i".
+  // The last letter of 25 looks like no Latin one.
+  put(21, 4, '\u0421ompletely', ['c\u043E\u0432\u0435\u0440\u0448\u0435\u043D\u043D\u043E', 'совершенно', 'полностью'], ['t\u043Etally', 'completely'])
+  put(22, 4, 'cat', ['кот'])
+  put(23, 4, '\u0441at', ['\u043Ao\u0442'])
+  put(24, 4, 'h\u043Et', ['горячий'])
+  put(25, 4, 'ho\u0442', ['жаркий'])
+  put(26, 4, 'IT-отдел', ['USB-кабель'])
+  put(27, 4, 'dog', ['co\u0431\u0430\u043A\u0430'])
+  put(28, 5, '\u043Ai\u0442', ['\u0441at'])
+  put(31, 4, 'b\u0430n\u0430na', ['банан'])
+  put(32, 4, 'ban\u0430na', ['бананы'])
+  const kept = { course: { id: 40, lang: 'en', base: 'ru' }, words: [{ id: 77, term: '\u0441ar', norm: '\u0441ar', translations: '["машина"]', alts: '[]', reps: 3 }, { id: 78, term: 'bus', norm: 'bus', translations: '["автобус"]', alts: '[]', reps: 1 }] }
+  db.prepare("INSERT INTO deleted_courses (id, user_id, lang, words, deleted_at, data) VALUES (40, 7, 'en', 2, 1, ?)").run(JSON.stringify(kept))
+  const rows = () => db.prepare('SELECT * FROM words ORDER BY id').all() as { id: number; term: string; norm: string; translations: string; alts: string }[]
+  const before = rows()
+  migrate(db)
+  assert.equal(schemaVersion(db), MIGRATIONS.length)
+  const after = rows()
+  const changed = after.filter((w, i) => JSON.stringify(w) !== JSON.stringify(before[i])).map((w) => [w.id, w.term, w.norm, JSON.parse(w.translations), JSON.parse(w.alts)])
+  assert.deepEqual(changed, [
+    [21, 'Completely', 'completely', ['совершенно', 'полностью'], ['totally']],
+    [24, 'hot', 'hot', ['горячий'], []],
+    [27, 'dog', 'dog', ['собака'], []],
+    [28, '\u043A\u0456\u0442', '\u043A\u0456\u0442', ['cat'], []],
+    // The second spelling of "banana" finds the first one repaired and stays as it is.
+    [31, 'banana', 'banana', ['банан'], []],
+  ])
+  // Nothing but the spelling has changed: the same numbers, progress, notes and examples.
+  const rest = (list: object[]) => list.map((w) => ({ ...w, term: '', norm: '', translations: '', alts: '' }))
+  assert.deepEqual(rest(after), rest(before))
+  const data = JSON.parse((db.prepare('SELECT data FROM deleted_courses').get() as { data: string }).data) as typeof kept
+  assert.deepEqual(data, { ...kept, words: [{ ...kept.words[0], term: 'car', norm: 'car' }, kept.words[1]] })
+  db.close()
+})

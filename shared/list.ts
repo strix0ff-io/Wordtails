@@ -4,6 +4,7 @@
 
 import { INTERFACE } from './i18n/list.ts'
 import { getLanguage, type Script } from './languages.ts'
+import { repairLetters } from './lookalikes.ts'
 import { splitTranslations } from './text.ts'
 
 export interface ParsedLine {
@@ -80,6 +81,8 @@ export function parseWordList(text: string, langs?: { lang: string; base: string
   /** Two alphabets: the border between them separates the word from its translation. */
   const twoScripts = !!langs && script !== getLanguage(langs.base).script
   const lines = text.split(/\r?\n/).map((raw, line) => ({ line, text: raw.replace(INVISIBLE, '').replace(/^\s*(?:[-*•·–—]\s+|・\s*|[\u2460-\u2473\u2776-\u277F]\s*|\p{Nd}{1,3}(?:[.)]\s+|[、．]\s*))/u, '').trim() })).filter((x) => x.text)
+  // Before anything is cut where the alphabet changes: a Latin "c" in "cовершенно" is no border.
+  if (langs) for (const l of lines) l.text = repairLetters(l.text, langs.lang, langs.base)
 
   // One comma in a single line may belong to a phrase; the same commas in every line make a table.
   const regular = (sep: string) => {
@@ -126,6 +129,8 @@ export function parseWordList(text: string, langs?: { lang: string; base: string
     const rest = table ? clean[2] ?? '' : clean.slice(2).join(' - ')
     // Chinese characters belong to Japanese as well, and then the order says what is what.
     if (twoScripts && second && share(first, other!) > 0.6 && share(second, own) > 0.6 && !(share(first, own) > 0.6 && share(second, other!) > 0.6)) [first, second] = [second, first]
+    // Now each side has its language, and that settles what the letters alone could not.
+    if (langs) [first, second] = [repairLetters(first, langs.lang), repairLetters(second, langs.base)]
     const { term, reading } = withoutSound(unquoted(first), script)
     if (!/[\p{L}\p{N}]/u.test(term)) continue
     if (twoScripts && share(term, own) < 0.5) doubt = true

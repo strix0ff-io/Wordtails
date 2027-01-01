@@ -203,3 +203,30 @@ test('cards of an older version still work', async (t) => {
   await x.press('here')
   assert.deepEqual(x.word('en', 'here')!.example, 'The dog is here')
 })
+
+test('look-alike letters of the other alphabet are repaired without a word about it', async (t) => {
+  const { say, store, ids } = talk(t, [['en', 'ru']], 'en')
+  const list = () => store.words(5, ids.en!).map((w) => [w.term, ...w.translations].join(' / ')).sort()
+  // \u0441, \u043E and \u0430 are the Cyrillic "c", "o" and "a".
+  const { text } = await say('\u0441at')
+  assert.deepEqual(list(), ['cat / кошка'])
+  store.deleteWord(5, store.words(5, ids.en!)[0]!.id)
+  assert.equal((await say('cat')).text, text)
+  await say('d\u043Eg - c\u043E\u0431\u0430\u043A\u0430')
+  await say('\u0441\u0430r машина\numbrell\u0430 - \u0437o\u043D\u0442')
+  assert.deepEqual(list(), ['car / машина', 'cat / кошка', 'dog / собака', 'umbrella / зонт'])
+  // A reply to the card changes the translation.
+  const card = await say('awkward')
+  const changed = await say('\u043De\u0443\u043A\u043B\u044E\u0436\u0438\u0439', card.id)
+  assert.match(changed.text, /неуклюжий/)
+  assert.ok(list().includes('awkward / неуклюжий'))
+  // The learner's own language, and another word for the one that was found.
+  const own = await say('\u0437a\u044F\u0446')
+  assert.ok(list().includes('hare / заяц'))
+  const other = await say('r\u0430bbit', own.id)
+  assert.ok(list().includes('rabbit / заяц') && !list().some((x) => x.startsWith('hare')))
+  // The same word once more, with a wrong letter: it must not get lost.
+  const same = await say('r\u0430bbit', other.id)
+  assert.match(same.text, /rabbit/)
+  assert.ok(list().includes('rabbit / заяц'))
+})
