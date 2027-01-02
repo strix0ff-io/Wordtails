@@ -32,13 +32,13 @@ La lista es tuya. Nadie te obliga a empezar por «la jirafa lleva pantalones», 
   <img src="../media/team.svg" alt="El equipo en fila: el perro Buñuelo saluda, la gata Tinta mira con severidad, la zorrita Fira guiña un ojo y el erizo Susurro saluda con timidez" width="720">
 </p>
 
-**Buñuelo** es el cartero y reparte las palabras. Mide la vida en paquetes, timbres y sellos. Una vez entregó una tarta en la dirección equivocada ¡y todavía lo cuenta como un éxito!
+**Buñuelo** es el cartero y reparte las palabras. Suelta lo primero que se le pasa por la cabeza y siempre se hace un lío. ¡Una vez llevó un pastel de bodas a la casa equivocada!
 
-**Tinta** es la correctora. Habla con frases completas y nunca le ha hecho falta un signo de exclamación. No ronronea. Aquello era la nevera.
+**Tinta** es la correctora. Habla poco y sin adornos, y en su vida ha puesto un signo de exclamación. Dice que no ronronea, pero todo el mundo la ha oído.
 
-**Fira** lleva el puesto. Te vende un paraguas sin tela, tesoro, ¡que así pesa mucho menos! Debajo de tanto regateo hay un corazón, pero ese no está en venta.
+**Fira** lleva el puesto. No para de hablar, le toma el pelo a todo el mundo y todavía espera vender un paraguas sin tela. Pero cuando algo no te sale, siempre está de tu lado.
 
-**Susurro** es el técnico de sonido… solo habla bajito… y una vez grabó una noche entera de nieve…
+**Susurro** es el técnico de sonido… es tímido, por eso habla en susurros… y una vez se pasó una tarde entera grabando la nieve…
 
 También tienen su propia historia. Empieza con una carta sin dirección, y al final de cada unidad se abre una escena nueva.
 
@@ -63,7 +63,7 @@ Ni siquiera hace falta abrir la app. Mándale a Buñuelo una palabra, una pareja
 
 Si le mandas una frase entera, te pregunta qué palabra quieres y guarda la frase como ejemplo. Si se te coló una errata, la entrega igualmente en la puerta correcta y te lo cuenta.
 
-Si aún no has cumplido la meta diaria, por la noche se asoma con un recordatorio. ¡Uno! Palabra de cartero. Con `/remind` se desactiva.
+Si aún no has cumplido la meta diaria, por la noche te manda un recordatorio. Solo uno. Con `/remind` se desactiva.
 
 <br clear="both">
 
@@ -82,7 +82,7 @@ Más sobre las palabras en el chat, las listas compartidas y la racha compartida
 
 **Algunas palabras viajan.** Las traducciones, las frases de ejemplo y la voz vienen de servicios externos: Google Translate, MyMemory y Tatoeba. Las palabras que añades se envían allí. No necesitas cuenta ni clave, pero pueden tardar o decir que no.
 
-*«Yo habría puesto esto en la primera página. En negrita.» (Tinta)*
+*«Yo esto lo habría puesto en la primera página, en negrita.» (Tinta)*
 
 <br clear="both">
 
@@ -134,7 +134,7 @@ Necesitas un ordenador con Linux, Windows 10 u 11 o macOS, y una cuenta de Teleg
 
 6. **Abre tu bot** con el enlace de BotFather, pulsa «Iniciar» y luego el botón que aparece bajo la respuesta de Buñuelo. Lleva un rato esperando en la puerta.
 
-*«¡Cero botones, tesoro! ¡A ese precio yo me llevaría dos!» (Fira)*
+*«¡Cero botones, corazón! ¡A ese precio yo me llevo dos!» (Fira)*
 
 <details>
 <summary><b>Parar, reiniciar y ver cómo está</b></summary>
@@ -197,7 +197,7 @@ No le enseñes el token a nadie: quien lo tiene, tiene tu bot. Tus palabras est�
 
 Este proyecto se ha hecho con ayuda de la IA, desde la primera línea de código hasta la última púa del erizo. Se ha probado mucho, pero nadie independiente lo ha auditado. Qué significa eso y cómo avisar de un agujero en la valla está en [SECURITY.md](../../SECURITY.md) (en inglés).
 
-*«chis… no cuelgues la llave en la puerta… la oigo tintinear…» (Susurro)*
+*«pero no dejes la llave puesta en la puerta, ¿eh…? la oigo tintinear» (Susurro)*
 
 <br clear="both">
 

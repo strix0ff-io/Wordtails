@@ -17,6 +17,7 @@ import { Lexicon } from '../server/lexicon.ts'
 import type { Finder } from '../server/lookup.ts'
 import { Store } from '../server/store.ts'
 import { Speech } from '../server/tts.ts'
+import { dict } from '../shared/i18n/index.ts'
 import { asPair, asSentence } from '../shared/text.ts'
 
 const lexicon = new Lexicon(path.join(import.meta.dirname, 'fixtures', 'talk'), 0)
@@ -109,7 +110,7 @@ test('the choice can be changed, removed and followed by another word', async (t
   await x.press('Взять ещё слово')
   assert.ok(x.buttons().includes('mind'))
   // An unknown word leaves the question open.
-  assert.match((await x.press('apparently')).text, /перевода не нашёл/)
+  assert.ok((await x.press('apparently')).text.startsWith(dict('ru').bot.words.unknown('apparently')))
   assert.ok(x.buttons().includes('mind'))
 })
 
@@ -192,7 +193,7 @@ test('several lines: words are a list, sentences are named', async (t) => {
 
 test('a service that does not answer is not "no translation", and answers have one mark at the end', async (t) => {
   const x = talk(t, three, 'en')
-  assert.match((await x.say('offline')).text, /никто не открыл/)
+  assert.equal((await x.say('offline')).text, dict('ru').bot.words.noAnswer('offline'))
   assert.match((await x.say('How are you?')).text, /^How are you\? - как дела\?\n/)
   assert.equal(asSentence(asPair('awkward', 'неловкий')), 'awkward: неловкий.')
 })

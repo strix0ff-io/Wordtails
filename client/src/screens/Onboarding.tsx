@@ -29,7 +29,7 @@ export function Onboarding() {
   const [step, setStep] = useState(s.course ? 3 : 0)
   const [trial, setTrial] = useState<Lesson | null>(null)
   const [hello] = useState(() => line('dog', 'welcome'))
-  const [proud] = useState(() => line('dog', 'perfect'))
+  const [proud] = useState(() => line('dog', 'trial'))
   const o = t.value.onboarding
   useEffect(() => (step === 1 || step === 3 ? pushBack(() => setStep(step === 3 ? 1 : 0)) : undefined), [step])
 

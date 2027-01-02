@@ -393,8 +393,8 @@ export class Bot {
       if (week) { await this.say(r.user.id, r.user.lang, t.week(week.lessons, week.grown, week.hardest), 'dog', 'happy', 'go'); continue }
       const { who, text } = reminderText(r.user.lang, r.kind, r.streak, r.xpLeft, `${r.user.id}:${r.day}`)
       const q = this.store.quizWord(r.user.id)
-      const full = q ? `${text}\n\n${t.words.quiz(q.term)}` : text
-      await this.say(r.user.id, r.user.lang, full, who, r.kind === 'remindStreak' ? 'worry' : 'cheer', 'go', q ? { kind: 'quiz', word: q.word, term: q.term, options: q.options, correct: q.correct, text } : undefined)
+      const full = q ? `${text}\n\n${t.words.quiz[who](q.term)}` : text
+      await this.say(r.user.id, r.user.lang, full, who, r.kind === 'remindStreak' ? 'worry' : 'cheer', 'go', q ? { kind: 'quiz', word: q.word, term: q.term, options: q.options, correct: q.correct, text, who } : undefined)
     }
   }
 }

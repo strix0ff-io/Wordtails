@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-/** Names of the languages as they stand in a list. All are feminine adjectives, and all begin with "ال", so "حقيبة الإسبانية" and "بالإسبانية" (lesson.typeIn) work. */
+/** Names of the languages as they stand in a list. All are feminine adjectives, and all begin with "ال", so "دورة الإسبانية" and "بالإسبانية" (lesson.typeIn) work. */
 export const languages: Record<string, string> = {
   en: 'الإنجليزية', es: 'الإسبانية', de: 'الألمانية', fr: 'الفرنسية', it: 'الإيطالية', pt: 'البرتغالية',
   ja: 'اليابانية', ko: 'الكورية', zh: 'الصينية', tr: 'التركية', pl: 'البولندية', ar: 'العربية',

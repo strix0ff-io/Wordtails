@@ -13,6 +13,9 @@ import { openDb } from '../server/db.ts'
 import { Lexicon } from '../server/lexicon.ts'
 import { Store } from '../server/store.ts'
 import { Speech } from '../server/tts.ts'
+import { dict } from '../shared/i18n/index.ts'
+import { linesFor } from '../shared/lines/index.ts'
+import type { Who } from '../shared/types.ts'
 
 const TOKEN = '123456789:' + 'A'.repeat(35)
 interface Call { method: string; params: Record<string, unknown> }
@@ -182,7 +185,7 @@ test('without a course the bot sends the person to the app, and commands are not
   const { bot, calls, store } = setup(t)
   bot.setUrl('https://one.trycloudflare.com')
   await bot.handle(message('awkward'))
-  assert.match(String(calls.filter((c) => c.method === 'sendPhoto').at(-1)!.params.caption), /выбрать язык/)
+  assert.equal(calls.filter((c) => c.method === 'sendPhoto').at(-1)!.params.caption, dict('ru').bot.words.noCourse)
   store.createCourse(5, 'en', 'ru')
   await bot.handle(message('/help'))
   await bot.handle(message('/unknown'))
@@ -210,7 +213,7 @@ test('a reminder brings one due word; the answer counts as half a review and not
   const pressed = (data: string) => ({ update_id: 3, callback_query: { ...press(data, id).callback_query, message: { message_id: id, chat: { id: 5, type: 'private' }, photo: [{}] } } })
   await bot.handle(pressed(right.callback_data))
   const edit = calls.find((x) => x.method === 'editMessageCaption')!
-  assert.match(String(edit.params.caption), /Верно/)
+  assert.ok(String(edit.params.caption).includes(`${term}: ${right.text}`))
   const w = store.words(5, c).find((x) => x.term === term)!
   assert.ok(w.due! > clock.now && w.reps === 3)
   const s = store.state(5)
@@ -221,6 +224,44 @@ test('a reminder brings one due word; the answer counts as half a review and not
   // Still one message a day.
   await bot.remind()
   assert.equal(calls.filter((x) => x.method === 'sendPhoto').length, 1)
+  bot.stop()
+})
+
+test('whoever sends a reminder also asks the word and comments on the answer; an old card is answered by the dog', async (t) => {
+  const { bot, calls, store, clock } = setup(t)
+  bot.setUrl('https://one.trycloudflare.com')
+  store.ensureUser(5, 'Аня', 'ru', 'Europe/Moscow')
+  const c = store.createCourse(5, 'es', 'ru')
+  await store.addWords(5, c, [{ term: 'sol', translations: ['солнце'] }])
+  store.updateSettings(5, { onboarded: true, chatOk: true })
+  const say = dict('ru').bot.words
+  const keep = (id: number, card: object) => store.db.prepare('INSERT OR REPLACE INTO bot_cards (chat_id, message_id, at, data) VALUES (5, ?, 1, ?)').run(id, JSON.stringify(card))
+  const answer = async (id: number, i: number) => {
+    await bot.handle({ update_id: 3, callback_query: { ...press(`quiz:${i}`, id).callback_query, message: { message_id: id, chat: { id: 5, type: 'private' }, photo: [{}] } } })
+    return String(calls.findLast((x) => x.method === 'editMessageCaption')!.params.caption)
+  }
+  const seen = new Set<Who>()
+  for (let day = 0; day < 60 && seen.size < 4; day++, clock.now += 86_400_000) {
+    store.db.exec(`UPDATE words SET stability = 3, difficulty = 5, reps = 2, last_review = ${clock.now - 5 * 86_400_000}, due = ${clock.now - 86_400_000}`)
+    calls.length = 0
+    await bot.remind()
+    const id = calls.findIndex((x) => x.method === 'sendPhoto') + 1
+    if (!id) continue
+    const card = JSON.parse((store.db.prepare('SELECT data FROM bot_cards WHERE message_id = ?').get(id) as { data: string }).data) as { who: Who; text: string; correct: number }
+    const { who, text, correct } = card
+    seen.add(who)
+    assert.ok((['remindStart', 'remindAway'] as const).some((m) => linesFor('ru', who, m).includes(text)), `${who}: ${text}`)
+    assert.equal(calls[id - 1]!.params.caption, `${text}\n\n${say.quiz[who]('sol')}`)
+    assert.equal(await answer(id, correct), `${text}\n\n${say.quizRight[who]('sol', 'солнце')}`)
+    keep(id, card)
+    assert.equal(await answer(id, (correct + 1) % 4), `${text}\n\n${say.quizWrong[who]('sol', 'солнце')}`)
+    const { who: _, ...old } = card
+    keep(id, old)
+    assert.equal(await answer(id, correct), `${text}\n\n${say.quizRight.dog('sol', 'солнце')}`)
+    keep(id, old)
+    assert.equal(await answer(id, (correct + 1) % 4), `${text}\n\n${say.quizWrong.dog('sol', 'солнце')}`)
+  }
+  assert.deepEqual([...seen].sort(), ['cat', 'dog', 'fox', 'hedgehog'])
   bot.stop()
 })
 
@@ -236,7 +277,7 @@ test('on Sunday the reminder looks back at the week', async (t) => {
   calls.length = 0
   await bot.remind()
   const text = String(calls.find((x) => x.method.startsWith('send'))!.params.caption)
-  assert.match(text, /3 урока, 12 слов окрепло[\s\S]*sol \(солнце\)/)
+  assert.match(text, /3 урока, и 12 слов ты теперь помнишь лучше[\s\S]*sol \(солнце\)/)
 })
 
 test('links: a list and an invitation wait for a yes', async (t) => {
@@ -266,7 +307,7 @@ test('a flood of messages is cut off with one answer', async (t) => {
   const { bot, calls } = await withCourses(t)
   for (let i = 0; i < 40; i++) await bot.handle(message('zzzz'))
   assert.ok(calls.filter((c) => c.method === 'sendMessage').length <= 31)
-  assert.match(String(calls.filter((c) => c.method === 'sendMessage').at(-1)!.params.text), /не так быстро/)
+  assert.equal(calls.filter((c) => c.method === 'sendMessage').at(-1)!.params.text, dict('ru').bot.words.slow)
 })
 
 test('a word sent again keeps its translations, and a misspelled one is not taken for the own language', async (t) => {
@@ -283,8 +324,8 @@ test('a word sent again keeps its translations, and a misspelled one is not take
   await bot.handle(from('Hund - hound'))
   await bot.handle(from('Hund'))
   assert.deepEqual(store.words(6, ru).at(-1)!.translations, ['hound'])
-  assert.match(String(last().params.text), /Already on board!$/)
+  assert.equal(last().params.text, dict('en').bot.words.known('Hund', 'hound'))
   await bot.handle(from('Hund - dog'))
   assert.deepEqual(store.words(6, ru).at(-1)!.translations, ['hound', 'dog'])
-  assert.match(String(last().params.text), /new meaning/)
+  assert.equal(last().params.text, dict('en').bot.words.knownMore('Hund', 'hound, dog'))
 })

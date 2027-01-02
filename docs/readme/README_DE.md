@@ -32,13 +32,13 @@ Die Liste gehört dir. Niemand verlangt, dass du mit „Die Giraffe trägt Hosen
   <img src="../media/team.svg" alt="Das Team nebeneinander: Kringel, der Hund, winkt, Tinka, die Katze, guckt streng, Fira, die Füchsin, zwinkert, Mucks, der Igel, winkt schüchtern" width="720">
 </p>
 
-**Kringel** ist der Postbote und bringt die Wörter. Er misst das Leben in Paketen, Türklingeln und Briefmarken. Einmal hat er eine Torte an die falsche Adresse geliefert und verbucht das bis heute als Erfolg!
+**Kringel** ist der Postbote und bringt die Wörter. Er sagt das Erste, was ihm in den Kopf kommt, und bringt ständig alles durcheinander. Einmal hat er eine Hochzeitstorte im falschen Haus abgeliefert!
 
-**Tinka** ist die Korrektorin. Sie spricht in ganzen Sätzen und hat noch nie ein Ausrufezeichen gebraucht. Sie schnurrt nicht. Das war der Kühlschrank.
+**Tinka** ist die Korrektorin. Sie redet wenig und trocken, und ein Ausrufezeichen hat sie in ihrem ganzen Leben noch nicht gesetzt. Angeblich schnurrt sie nicht, aber gehört haben es alle.
 
-**Fira** ist die Chefin der Bude. Sie verkauft dir einen Schirm ohne Stoff, Schätzchen, der trägt sich doch viel leichter! Unter dem ganzen Gefeilsche schlägt ein Herz, aber das ist unverkäuflich.
+**Fira** ist die Chefin der Bude. Sie redet ohne Pause, zieht alle auf und hofft immer noch, dass ihr jemand den Schirm ohne Stoff abkauft. Aber wenn mal etwas schiefgeht, ist sie immer auf deiner Seite.
 
-**Mucks** ist der Tontechniker … er flüstert nur … und einmal hat er einen ganzen Abend lang Schnee aufgenommen …
+**Mucks** ist der Tontechniker … er ist schüchtern, deshalb flüstert er … und einmal hat er einen ganzen Abend lang Schnee aufgenommen …
 
 Eine Geschichte haben die vier auch. Sie beginnt mit einem Brief ohne Adresse, und am Ende jeder Etappe öffnet sich eine neue Szene.
 
@@ -63,7 +63,7 @@ Du musst die App nicht einmal öffnen. Schick Kringel ein Wort, ein Paar wie `Wo
 
 Schickst du einen ganzen Satz, fragt er, welches Wort du möchtest, und legt den Satz als Beispiel dazu. Hast du dich vertippt, liefert er trotzdem an die richtige Tür und sagt dir Bescheid.
 
-Ist dein Tagesziel noch offen, schaut er abends mit einer Erinnerung vorbei. Einer einzigen! Großes Postbotenehrenwort. Mit `/remind` schaltest du sie ab.
+Ist dein Tagesziel noch offen, schaut er abends mit einer Erinnerung vorbei. Nur mit einer. Mit `/remind` schaltest du sie ab.
 
 <br clear="both">
 
@@ -82,7 +82,7 @@ Mehr über Wörter im Chat, geteilte Listen und den Streak zu zweit steht in [Us
 
 **Manche Wörter gehen auf Reisen.** Übersetzungen, Beispielsätze und Aussprache kommen von fremden Diensten: Google Translate, MyMemory und Tatoeba. Die Wörter, die du hinzufügst, werden dorthin geschickt. Du brauchst dafür weder Konto noch Schlüssel, aber die Dienste können trödeln oder Nein sagen.
 
-*„Ich hätte das auf die Titelseite gesetzt. Fett.“ (Tinka)*
+*„Das hätt ich auf die erste Seite gesetzt, und zwar fett.“ (Tinka)*
 
 <br clear="both">
 
@@ -197,7 +197,7 @@ Behalt das Token für dich: Wer es hat, hat deinen Bot. Deine Wörter liegen im 
 
 Dieses Projekt ist mithilfe von KI entstanden, von der ersten Zeile Code bis zum letzten Stachel am Igel. Es wurde viel getestet, aber kein unabhängiger Mensch hat es geprüft. Was das heißt und wie du ein Loch im Zaun meldest, steht in [SECURITY.md](../../SECURITY.md) (auf Englisch).
 
-*„pst … häng den schlüssel nicht an die tür … ich hör ihn klimpern …“ (Mucks)*
+*„aber lass den schlüssel nicht stecken, okay …? ich hör ihn klimpern“ (Mucks)*
 
 <br clear="both">
 

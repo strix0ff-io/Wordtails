@@ -9,6 +9,7 @@ import { parseWordList, shareOf, type ParsedLine } from '../shared/list.ts'
 import '../shared/locales/index.ts'
 import { repairLetters } from '../shared/lookalikes.ts'
 import { joinWords, normalize, splitTranslations } from '../shared/text.ts'
+import type { Who } from '../shared/types.ts'
 import { END } from './capitals.ts'
 import { TIE, UNKNOWN } from './fit.ts'
 import type { CourseRow, Store, UserRow } from './store.ts'
@@ -23,8 +24,8 @@ export interface Reply { text: string; buttons: Button[][]; card: Card | null; /
 export type Card =
   | WordCard
   | { kind: 'list'; course: number; batch: number }
-  /** One due word under a reminder. `text` is the reminder, `button` what its other button says. */
-  | { kind: 'quiz'; word: number; term: string; options: string[]; correct: number; text: string }
+  /** One due word under a reminder. `text` is the reminder, `who` has sent it and comments on the answer. Older cards do not know who. */
+  | { kind: 'quiz'; word: number; term: string; options: string[]; correct: number; text: string; who?: Who }
   | { kind: 'friend'; start: string }
   | { kind: 'shared'; start: string }
   | ({ kind: 'pick'; course: number } & Source)
@@ -333,7 +334,7 @@ export class ChatWords {
       if (action !== 'quiz' || !card.options[i]) return null
       const ok = i === card.correct
       this.store.answerQuiz(u.id, card.word, ok)
-      return { text: `${card.text}\n\n${ok ? t.quizRight(card.term, right) : t.quizWrong(card.term, right)}`, buttons: [], card: null, open: true }
+      return { text: `${card.text}\n\n${(ok ? t.quizRight : t.quizWrong)[card.who ?? 'dog'](card.term, right)}`, buttons: [], card: null, open: true }
     }
     if (card.kind === 'friend') {
       if (action !== 'yes') return { text: t.friendNo, buttons: [], card: null }

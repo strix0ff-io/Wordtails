@@ -12,6 +12,7 @@ import { Bot } from '../server/bot.ts'
 import { openDb } from '../server/db.ts'
 import { MAX_WORDS, Store } from '../server/store.ts'
 import { Speech } from '../server/tts.ts'
+import { dict } from '../shared/i18n/index.ts'
 
 // What the bot does when something goes wrong, and with what other people send through it.
 
@@ -103,7 +104,7 @@ test('whatever happens, somebody who writes or presses gets an answer', async (t
   assert.equal(store.words(5, course).length, 1)
   assert.match(texts().at(-1)!, /una frase/)
   // Shortened on the way into the list, so it is not found under the name it was sent with.
-  for (const odd of ['😀 '.repeat(45) + 'x - смешно', '\uFDFA'.repeat(60) + ' - много']) { await bot.handle(message(odd)); assert.doesNotMatch(texts().at(-1)!, /споткнулся/) }
+  for (const odd of ['😀 '.repeat(45) + 'x - смешно', '\uFDFA'.repeat(60) + ' - много']) { await bot.handle(message(odd)); assert.notEqual(texts().at(-1), dict('ru').bot.words.failed) }
   await bot.handle(message('sol'))
   const card = calls.findLastIndex((c) => c.method === 'sendMessage') + 1
   await bot.handle({ ...message('!!! ,,,'), message: { ...message('...').message, text: '…', reply_to_message: { message_id: card } } } as never)

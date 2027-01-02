@@ -50,7 +50,7 @@ The server knows all languages, the phone loads only the one it needs: it's a se
 
 To add a new language, for example Polish:
 
-1. Read [`shared/i18n/GUIDE.md`](../shared/i18n/GUIDE.md): it has the characters' personalities, jokes, clues of the story, terms and the places where the texts appear.
+1. Read [`shared/i18n/GUIDE.md`](../shared/i18n/GUIDE.md): it has the characters and how they talk, the clues of the story, terms and the places where the texts appear.
 2. Create the folder `shared/locales/pl/` with the same files as in `es/`. The command `node scripts/check-locale.ts pl` shows what's missing and which rules are broken, with `--plurals` it prints all phrases with numbers, with `--read` the whole interface in a row.
 3. Add the language to `shared/i18n/list.ts` and `shared/locales/index.ts`.
 4. Give the language rules where they are needed: parts of speech in `shared/fallback.ts`, explanatory words and prefixes in `shared/check.ts`, unsuitable words in `server/unsuitable.ts`, a font in `client/src/styles.css` if Nunito lacks its letters.

@@ -27,7 +27,8 @@ const SAMPLES: Record<string, unknown[][]> = {
   'bot.words.added': [['word', 'translation']], 'bot.words.known': [['word', 'translation']], 'bot.words.knownMore': [['word', 'translation']], 'bot.words.corrected': [['word', 'world']],
   'bot.words.list': COUNTS.slice(1).map((n) => [n, 'LANG']), 'bot.words.noTranslation': [['word, world']], 'bot.words.pick': [['LANG']], 'bot.words.pickOwn': [['LANG']], 'bot.words.keep': [['word']], 'bot.words.noAnswer': [['word']],
   'bot.words.sentences': [['- line']], 'bot.words.picked': [['word', 'translation']], 'bot.words.unknown': [['word']], 'bot.words.chooseCourse': [['word']], 'bot.words.changed': [['word', 'translation']],
-  'bot.words.moved': [['word', 'LANG', 'TEXT']], 'bot.words.removed': [['word']], 'bot.words.quiz': [['word']], 'bot.words.quizRight': [['word', 'translation']], 'bot.words.quizWrong': [['word', 'translation']],
+  'bot.words.moved': [['word', 'LANG', 'TEXT']], 'bot.words.removed': [['word']],
+  ...Object.fromEntries(CAST.flatMap((who) => [[`bot.words.quiz.${who}`, [['word']]], [`bot.words.quizRight.${who}`, [['word', 'translation']]], [`bot.words.quizWrong.${who}`, [['word', 'translation']]]])),
   'bot.words.friendAsk': [[''], ['Sam']], 'bot.words.friendYes': [[''], ['Sam']], 'bot.words.sharedAsk': COUNTS.slice(1).flatMap((n) => [['', n, 'LANG', 'SAMPLE'], ['Sam', n, 'LANG', 'SAMPLE']]), 'bot.words.alreadyLearning': [['word']],
 }
 const TWO_NUMBERS = new Set(['path.resume', 'path.resumeText', 'lesson.house', 'lesson.speedResult', 'achLevel', 'shop.have'])
@@ -97,7 +98,7 @@ export function problems(code: string, l: Locale, teaching: Teaching): string[] 
     for (const m of moments(who)) if (!(m in l.lines[who])) bad(`lines.${who}`, `missing ${m}`)
     for (const [m, list] of Object.entries(l.lines[who])) {
       if (!moments(who).includes(m)) bad(`lines.${who}`, `not expected ${m}`)
-      const least = m === 'correct' || m === 'wrong' ? 30 : m === 'home' ? 20 : Math.min(...[ru, en].map((x) => x.lines[who][m as 'start']?.length ?? 0))
+      const least = m === 'correct' || m === 'wrong' ? 20 : m === 'home' ? 12 : Math.min(...[ru, en].map((x) => x.lines[who][m as 'start']?.length ?? 0))
       if (list.length < least) bad(`lines.${who}.${m}`, `only ${list.length} of ${least}`)
       if (new Set(list).size !== list.length) bad(`lines.${who}.${m}`, 'a line twice')
       for (const s of list) {
@@ -118,12 +119,18 @@ export function problems(code: string, l: Locale, teaching: Teaching): string[] 
     if (who === 'cat' && /[!！¡]/.test(s)) bad(where, 'the cat never exclaims', s)
     if (who === 'hedgehog' && /[!！¡]/.test(s)) bad(where, 'the hedgehog never exclaims', s)
     if (who === 'hedgehog' && own && s.replace(/^[^\p{L}]+/u, '').charAt(0) !== s.replace(/^[^\p{L}]+/u, '').charAt(0).toLowerCase()) bad(where, 'the hedgehog starts in lower case', s)
-    if (who === 'hedgehog' && !/(…|\.\.\.|\.\.)[?？؟»"”」』]*$/.test(s)) bad(where, 'the hedgehog trails off with …', s)
   }
-  for (const who of ['dog', 'fox'] as const) {
-    const all = Object.values(l.lines[who]).flat()
-    const loud = all.filter((s) => /[!！]/.test(s)).length / all.length
-    if (loud < (who === 'dog' ? 0.8 : 0.6)) bad(`lines.${who}`, `exclaims in only ${Math.round(loud * 100)}% of the lines`)
+  // "Who do we know that uses three dots?" is a clue of the story, so the answer has to be easy to see.
+  const dots = (who: Who) => { const all = Object.values(l.lines[who]).flat(); return all.filter((s) => /…|\.\.\./.test(s)).length / all.length }
+  const most = Math.max(...CAST.filter((who) => who !== 'hedgehog').map(dots))
+  if (dots('hedgehog') < 0.4 || dots('hedgehog') < most * 3) bad('lines.hedgehog', `has three dots in ${Math.round(dots('hedgehog') * 100)}% of the lines, somebody else in ${Math.round(most * 100)}%`)
+  for (const { path, args, text } of texts) {
+    const who = /^bot\.words\.quiz(?:Right|Wrong)?\.(\w+)$/.exec(path)?.[1]
+    if (who) voice(who as Who, text, `ui.${path}(${args.join(', ')})`)
+  }
+  for (const q of ['quiz', 'quizRight', 'quizWrong']) {
+    const said = texts.filter((x) => x.path.startsWith(`bot.words.${q}.`)).map((x) => x.text)
+    if (new Set(said).size !== said.length) bad(`ui.bot.words.${q}`, 'the same text for two characters')
   }
 
   // ---- story

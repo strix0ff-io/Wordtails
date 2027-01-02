@@ -32,13 +32,13 @@ Your list is yours. Nobody sends you off to learn “the giraffe wears trousers�
   <img src="docs/media/team.svg" alt="The team side by side: Bagel the dog waves, Inky the cat looks strict, Fira the fox winks, Hush the hedgehog waves shyly" width="720">
 </p>
 
-**Bagel** is the postman, and he delivers the words. He measures life in parcels, doorbells and stamps. He once took a cake to the wrong address and still calls it a success!
+**Bagel** is the postman, so he delivers the words. He blurts out whatever comes into his head and is forever mixing things up. Once he took a wedding cake to the wrong house!
 
-**Inky** is the proofreader. She speaks in complete sentences and has never needed an exclamation mark. She does not purr. That was the fridge.
+**Inky** is the proofreader. She doesn't say much, and what she says is dry. She has never used an exclamation mark in her life. She also claims she doesn't purr, but everybody has heard it.
 
-**Fira** runs the stall. She'll sell you an umbrella without the cloth, darling, because it's so much lighter to carry. Under the haggling there's a heart, but it isn't for sale.
+**Fira** runs the stall. She never stops talking, teases everybody and still hopes to sell an umbrella that's just the frame. But when something goes wrong, she's always on your side.
 
-**Hush** is the sound engineer… he only whispers… and he once recorded a whole evening of snow…
+**Hush** is the sound engineer… he's shy, so he whispers… and he once spent a whole evening recording snow…
 
 The four of them have a story, too. It begins with a letter that has no address, and a new scene opens at the end of every unit.
 
@@ -63,7 +63,7 @@ You don't even have to open the app. Send Bagel a word, a pair like `word - tran
 
 If you send a whole sentence, he asks which word you'd like and packs the sentence as its example. If you made a typo, he delivers to the right door anyway and tells you so.
 
-If you haven't reached your goal for the day, he drops by in the evening with a reminder. One! Postman's honour. `/remind` turns it off.
+If you haven't reached your goal for the day, he reminds you in the evening. Once, that's all. `/remind` turns it off.
 
 <br clear="both">
 
@@ -82,7 +82,7 @@ More about words in the chat, shared lists and the streak for two is in [Using W
 
 **Some of your words travel.** Translations, example sentences and speech come from outside services: Google Translate, MyMemory and Tatoeba. The words you add are sent there. You need no account and no key for them, but they may be slow or say no.
 
-*“I would have put this on the first page. In bold.” (Inky)*
+*“I'd have put that on page one, in bold.” (Inky)*
 
 <br clear="both">
 
@@ -197,7 +197,7 @@ Keep the token to yourself: whoever has it has your bot. Your words are in the f
 
 This project was made with the help of AI, from the first line of code to the last spine on the hedgehog. It has been tested a lot, but no independent person has audited it. What that means and how to report a hole in the fence is in [SECURITY.md](SECURITY.md).
 
-*“psst… don't hang the key on the door… i can hear it jingle…” (Hush)*
+*“just don't leave the key in the door, okay…? i can hear it jingling” (Hush)*
 
 <br clear="both">
 

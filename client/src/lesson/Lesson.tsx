@@ -210,7 +210,7 @@ export function LessonScreen({ lesson, from, onTrial, onLeave }: { lesson: Lesso
       {sending === 'failed' ? <><h1>{t.value.errors.offlineTitle}</h1><p>{t.value.errors.pending}</p><Btn onClick={() => void send()}>{t.value.common.retry}</Btn><Btn tone="ghost" onClick={() => { current.value = null }}>{t.value.common.close}</Btn></> : <p>{t.value.common.loading}</p>}
     </main>
   )
-  if (retryNote) return <main class="center-screen"><Says who="cat" mood="think" side="top" size={180}><b>{L.retryNote}</b><br />{line('cat', 'retry')}</Says><footer class="lesson-foot"><Btn id="retry-go" onClick={() => setRetryNote(false)}>{L.goOn}</Btn></footer></main>
+  if (retryNote) return <main class="center-screen"><h1>{L.retryNote}</h1><Says who="cat" mood="think" side="top" size={180}>{line('cat', 'retry')}</Says><footer class="lesson-foot"><Btn id="retry-go" onClick={() => setRetryNote(false)}>{L.goOn}</Btn></footer></main>
 
   const ex = item.ex
   const share = Math.round(Math.min(1, lesson.exercises.filter((e) => solved.current.has(e.id)).length / total) * 100)

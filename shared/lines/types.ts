@@ -9,7 +9,7 @@ export type CommonMoment =
   | 'start' | 'correct' | 'wrong' | 'typo' | 'combo5' | 'combo10' | 'retry' | 'done' | 'perfect' | 'rough' | 'quit' | 'home'
 /** Moments that are the job of particular characters. */
 export type JobMoment =
-  | 'welcome' | 'streakUp' | 'streakRisk' | 'streakLost' | 'freezeUsed' | 'goalMet' | 'questDone' | 'achievement'
+  | 'welcome' | 'trial' | 'streakUp' | 'streakRisk' | 'streakLost' | 'freezeUsed' | 'goalMet' | 'questDone' | 'achievement'
   | 'emptyWords' | 'noResults' | 'noStock' | 'shop' | 'bought' | 'noMoney' | 'chest' | 'wordsAdded' | 'newCourse' | 'offline'
   | 'appeal' | 'resume' | 'stubborn' | 'rescued' | 'late' | 'monday' | 'hundred' | 'back' | 'repaired' | 'route' | 'edit' | 'haggle' | 'radio'
   | 'remindStreak' | 'remindGoal' | 'remindStart' | 'remindAway'

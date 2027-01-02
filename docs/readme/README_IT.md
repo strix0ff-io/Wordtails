@@ -32,13 +32,13 @@ La lista è tua. Nessuno ti obbliga a cominciare da «la giraffa porta i pantalo
   <img src="../media/team.svg" alt="La squadra in fila: il cane Tarallo saluta, la gatta Macchia ha l'aria severa, la volpe Fira fa l'occhiolino, il riccio Bisbiglio saluta timidamente" width="720">
 </p>
 
-**Tarallo** è il postino e consegna le parole. Misura la vita in pacchi, campanelli e francobolli. Una volta ha portato una torta all'indirizzo sbagliato, e per lui resta un successo!
+**Tarallo** fa il postino e consegna le parole. Dice la prima cosa che gli passa per la testa e fa sempre confusione. Una volta ha portato una torta di nozze alla casa sbagliata!
 
-**Macchia** è la correttrice di bozze. Parla con frasi complete e non ha mai avuto bisogno di un punto esclamativo. Non fa le fusa. Era il frigorifero.
+**Macchia** è la correttrice di bozze. Parla poco, senza tanti complimenti, e in vita sua non ha mai usato un punto esclamativo. Dice che non fa le fusa, ma l'hanno sentita tutti.
 
-**Fira** manda avanti la bottega. Ti vende un ombrello senza stoffa, tesoro, così pesa molto meno! Sotto tutto quel mercanteggiare c'è un cuore, ma quello non è in vendita.
+**Fira** manda avanti la bottega. Chiacchiera senza sosta, prende in giro tutti e spera ancora di vendere un ombrello senza stoffa. Però, quando qualcosa va storto, sta sempre dalla tua parte.
 
-**Bisbiglio** è il fonico… parla solo sottovoce… e una volta ha registrato la neve per una sera intera…
+**Bisbiglio** è il fonico… è timido, quindi parla sottovoce… e una volta ha passato una sera intera a registrare la neve…
 
 I quattro hanno anche una storia. Comincia con una lettera senza indirizzo, e alla fine di ogni unità si apre una scena nuova.
 
@@ -63,7 +63,7 @@ Non serve nemmeno aprire l'app. Manda a Tarallo una parola, una coppia come `par
 
 Se gli mandi una frase intera, ti chiede quale parola vuoi e tiene la frase come esempio. Se c'è un errore di battitura, consegna lo stesso alla porta giusta e te lo dice.
 
-Se l'obiettivo del giorno non è raggiunto, la sera passa con un promemoria. Uno! Parola di postino. Con `/remind` si disattiva.
+Se l'obiettivo del giorno non è raggiunto, la sera ti manda un promemoria. Uno solo. Con `/remind` si disattiva.
 
 <br clear="both">
 
@@ -82,7 +82,7 @@ Altro sulle parole in chat, sulle liste condivise e sulla serie a due si trova i
 
 **Alcune parole viaggiano.** Traduzioni, frasi di esempio e voce arrivano da servizi esterni: Google Translate, MyMemory e Tatoeba. Le parole che aggiungi vengono mandate lì. Non servono né account né chiavi, ma può capitare che siano lenti o che dicano di no.
 
-*«Io lo avrei messo in prima pagina. In grassetto.» (Macchia)*
+*«Io questo l'avrei messo in prima pagina, in grassetto.» (Macchia)*
 
 <br clear="both">
 
@@ -197,7 +197,7 @@ Tieni il token per te: chi ce l'ha, ha il tuo bot. Le tue parole stanno nella ca
 
 Questo progetto è nato con l'aiuto dell'IA, dalla prima riga di codice all'ultimo aculeo del riccio. È stato provato parecchio, ma nessuna persona indipendente l'ha verificato. Che cosa significa, e come segnalare un buco nella staccionata, è scritto in [SECURITY.md](../../SECURITY.md) (in inglese).
 
-*«psst… non appendere la chiave alla porta… la sento tintinnare…» (Bisbiglio)*
+*«però la chiave non lasciarla nella porta, ok…? la sento tintinnare» (Bisbiglio)*
 
 <br clear="both">
 

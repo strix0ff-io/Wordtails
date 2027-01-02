@@ -32,13 +32,13 @@ Ta liste est à toi. Personne ne t’oblige à commencer par « la girafe porte
   <img src="../media/team.svg" alt="L’équipe côte à côte : le chien Bretzel fait coucou, la chatte Rature a l’air sévère, la renarde Margot fait un clin d’œil, le hérisson Murmure salue timidement" width="720">
 </p>
 
-**Bretzel** est facteur, et il livre les mots. Il compte la vie en colis, en sonnettes et en timbres. Un jour, il a livré un gâteau à la mauvaise adresse, et il en est encore très fier !
+**Bretzel** est facteur, alors c’est lui qui livre les mots. Il dit la première chose qui lui passe par la tête et il mélange tout. Un jour, il a livré un gâteau de mariage à la mauvaise adresse !
 
-**Rature** est correctrice. Elle parle en phrases complètes et n’a jamais eu besoin d’un point d’exclamation. Elle ne ronronne pas. C’était le frigo.
+**Rature** est correctrice. Elle parle peu, d’un ton sec, et n’a jamais mis un point d’exclamation de sa vie. Elle jure qu’elle ne ronronne pas, mais tout le monde l’a entendue.
 
-**Margot** tient l’échoppe. Elle te vendra un parapluie sans toile, mon chou, c’est tellement plus léger ! Sous le marchandage, il y a un cœur, mais celui-là n’est pas à vendre.
+**Margot** tient l’échoppe. Elle parle sans arrêt, taquine tout le monde et espère toujours vendre son parapluie sans toile. Mais quand quelque chose va de travers, elle est toujours de ton côté.
 
-**Murmure** est ingénieur du son… il ne fait que chuchoter… et un soir, il a enregistré la neige, du début à la fin…
+**Murmure** est ingénieur du son… il est timide, alors il chuchote… et un jour, il a passé toute une soirée à enregistrer la neige…
 
 Ils ont aussi leur histoire à eux. Elle commence par une lettre sans adresse, et une nouvelle scène s’ouvre à la fin de chaque unité.
 
@@ -63,7 +63,7 @@ Tu n’as même pas besoin d’ouvrir l’appli. Envoie à Bretzel un mot, une p
 
 Si tu envoies une phrase entière, il demande quel mot garder et joint la phrase comme exemple. S’il y a une faute de frappe, il livre quand même à la bonne porte, et il te le dit.
 
-Si l’objectif du jour n’est pas atteint, il passe le soir avec un rappel. Un seul ! Parole de facteur. Pour l’arrêter : `/remind`.
+Si l’objectif du jour n’est pas atteint, il passe le soir avec un rappel, un seul. Pour l’arrêter : `/remind`.
 
 <br clear="both">
 
@@ -82,7 +82,7 @@ Pour en savoir plus sur les mots dans la discussion, les listes partagées et la
 
 **Certains mots voyagent.** Les traductions, les phrases d’exemple et la voix viennent de services extérieurs : Google Translate, MyMemory et Tatoeba. Les mots que tu ajoutes y sont envoyés. Il ne faut ni compte ni clé, mais ces services peuvent être lents ou refuser.
 
-*« J’aurais mis cela en première page. En gras. » (Rature)*
+*« Moi, j’aurais mis ça en première page, en gras. » (Rature)*
 
 <br clear="both">
 
@@ -197,7 +197,7 @@ Garde le jeton pour toi : qui l’a, a ton bot. Tes mots sont dans le dossier `
 
 Ce projet a été fait avec l’aide de l’IA, de la première ligne de code au dernier piquant du hérisson. Il a été beaucoup testé, mais personne d’indépendant ne l’a audité. Ce que cela veut dire, et comment signaler un trou dans la clôture, c’est dans [SECURITY.md](../../SECURITY.md) (en anglais).
 
-*« chut… n’accroche pas la clé à la porte… je l’entends tinter… » (Murmure)*
+*« laisse juste pas la clé sur la porte, d’accord ?… je l’entends tinter » (Murmure)*
 
 <br clear="both">
 
