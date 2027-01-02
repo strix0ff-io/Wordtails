@@ -222,7 +222,7 @@ The last command opens the app in an ordinary browser, without Telegram and with
 | [Development](docs/DEVELOPMENT.md) | the structure, the scripts and how to add a language |
 | [Decisions](docs/DECISIONS.md) | why it's built the way it is |
 
-Are you at home in one of the nine languages? Except for Russian and English, no native speaker has read the texts yet. If Inky says something that nobody in your country would say, please [open an issue](https://github.com/strix0ff-io/Wordtails/issues). She will deny it, and then she will correct it.
+Are you at home in one of the nine languages? Except in Russian, no native speaker has read the texts yet. If Inky says something that nobody in your country would say, please [open an issue](https://github.com/strix0ff-io/Wordtails/issues). She will deny it, and then she will correct it.
 
 ## Licence
 

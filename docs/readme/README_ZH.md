@@ -222,7 +222,7 @@ npm run dev:server
 | [Development](../DEVELOPMENT.md) | 代码结构、脚本，以及怎样添加一种语言 |
 | [Decisions](../DECISIONS.md) | 为什么做成现在这样 |
 
-这九种语言里有你的母语吗？除了俄语和英语，还没有母语者读过这些文字。如果墨点说了一句你们那里谁也不会说的话，请[告诉我们](https://github.com/strix0ff-io/Wordtails/issues)。她会先否认，然后改掉。
+这九种语言里有你的母语吗？除了俄语，其他语言的文字还没有母语者读过。如果墨点说了一句你们那里谁也不会说的话，请[告诉我们](https://github.com/strix0ff-io/Wordtails/issues)。她会先否认，然后改掉。
 
 ## 许可证
 

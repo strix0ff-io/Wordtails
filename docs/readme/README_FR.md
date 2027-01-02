@@ -222,7 +222,7 @@ La dernière commande permet d’ouvrir l’appli dans un navigateur ordinaire, 
 | [Development](../DEVELOPMENT.md) | la structure, les scripts et comment ajouter une langue |
 | [Decisions](../DECISIONS.md) | pourquoi c’est fait comme ça |
 
-L’une des neuf langues est la tienne ? À part le russe et l’anglais, aucun natif n’a encore relu les textes. Si Rature dit quelque chose que personne ne dirait chez toi, [signale-le](https://github.com/strix0ff-io/Wordtails/issues). Elle niera, puis elle corrigera.
+L’une des neuf langues est la tienne ? À part en russe, aucun natif n’a encore relu les textes. Si Rature dit quelque chose que personne ne dirait chez toi, [signale-le](https://github.com/strix0ff-io/Wordtails/issues). Elle niera, puis elle corrigera.
 
 ## Licence
 

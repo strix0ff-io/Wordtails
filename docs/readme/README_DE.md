@@ -222,7 +222,7 @@ Nach dem letzten Befehl lässt sich die App in einem gewöhnlichen Browser öffn
 | [Development](../DEVELOPMENT.md) | den Aufbau, die Skripte und wie man eine Sprache hinzufügt |
 | [Decisions](../DECISIONS.md) | warum es so gebaut ist |
 
-Ist eine der neun Sprachen deine Muttersprache? Außer Russisch und Englisch hat die Texte noch niemand gelesen, der damit aufgewachsen ist. Sagt Tinka etwas, das bei euch kein Mensch sagen würde, [melde es bitte](https://github.com/strix0ff-io/Wordtails/issues). Sie wird es abstreiten, und dann wird sie es korrigieren.
+Ist eine der neun Sprachen deine Muttersprache? Bis auf die russischen hat die Texte noch niemand gelesen, der mit der Sprache aufgewachsen ist. Sagt Tinka etwas, das bei euch kein Mensch sagen würde, [melde es bitte](https://github.com/strix0ff-io/Wordtails/issues). Sie wird es abstreiten, und dann wird sie es korrigieren.
 
 ## Lizenz
 

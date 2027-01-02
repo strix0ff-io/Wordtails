@@ -222,7 +222,7 @@ Con l'ultimo comando puoi aprire l'app in un normale browser, senza Telegram e c
 | [Development](../DEVELOPMENT.md) | la struttura, gli script e come aggiungere una lingua |
 | [Decisions](../DECISIONS.md) | perché è fatto così |
 
-Una delle nove lingue è la tua? A parte russo e inglese, nessun madrelingua ha ancora letto i testi. Se Macchia dice qualcosa che dalle tue parti non direbbe nessuno, [segnalalo](https://github.com/strix0ff-io/Wordtails/issues). Lei negherà, e poi correggerà.
+Una delle nove lingue è la tua? Russo a parte, nessun madrelingua ha ancora letto i testi. Se Macchia dice qualcosa che dalle tue parti non direbbe nessuno, [segnalalo](https://github.com/strix0ff-io/Wordtails/issues). Lei negherà, e poi correggerà.
 
 ## Licenza
 

@@ -94,7 +94,7 @@ Why the app is built the way it is, and the measurements behind it. Rules that b
 - Words of the other writing direction are wrapped in invisible isolating signs wherever a text takes a value, in the app and in the bot.
 - Lists shared between people with different languages keep the words and look the translations up anew.
 - What the texts have to fulfil is in `shared/i18n/GUIDE.md` and `tests/locale-rules.ts`.
-- No native speaker has read Spanish, German, French, Italian, Chinese, Japanese and Arabic. The open questions are in `shared/i18n/NATIVE_CHECK.md`.
+- No native speaker has read English (rewritten in January 2027), Spanish, German, French, Italian, Chinese, Japanese and Arabic. The open questions are in `shared/i18n/NATIVE_CHECK.md`.
 
 ## Searching phrases beside the server
 

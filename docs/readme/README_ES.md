@@ -222,7 +222,7 @@ El último comando te deja abrir la app en un navegador normal, sin Telegram y c
 | [Development](../DEVELOPMENT.md) | la estructura, los scripts y cómo añadir un idioma |
 | [Decisions](../DECISIONS.md) | por qué está hecho así |
 
-¿Uno de los nueve idiomas es el tuyo? Salvo en ruso y en inglés, ningún hablante nativo ha leído todavía los textos. Si Tinta dice algo que en tu país no diría nadie, [cuéntanoslo](https://github.com/strix0ff-io/Wordtails/issues). Lo negará, y después lo corregirá.
+¿Uno de los nueve idiomas es el tuyo? Salvo en ruso, ningún hablante nativo ha leído todavía los textos. Si Tinta dice algo que en tu país no diría nadie, [cuéntanoslo](https://github.com/strix0ff-io/Wordtails/issues). Lo negará, y después lo corregirá.
 
 ## Licencia
 

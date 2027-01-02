@@ -59,7 +59,7 @@ To add a new language, for example Polish:
 
 WikDict has no Arabic, so its dictionary and list of forms are put together by `scripts/fetch-arabic.ts` from eight editions of Wiktionary. Verbs are stored in the present tense (يكتب), the way they are taught at school; the past tense counts as a form of the same word.
 
-The texts of the seven newer languages were read by two independent editor programs, but not by native speakers. The questions to native speakers are collected in [`shared/i18n/NATIVE_CHECK.md`](../shared/i18n/NATIVE_CHECK.md), the glossary of fixed terms is at the end of `GUIDE.md`.
+The texts of all languages except Russian were read by two independent editor programs, but not by native speakers. That includes English, which was rewritten in January 2027. The questions to native speakers are collected in [`shared/i18n/NATIVE_CHECK.md`](../shared/i18n/NATIVE_CHECK.md), the glossary of fixed terms is at the end of `GUIDE.md`.
 
 ### Pictures of the README
 

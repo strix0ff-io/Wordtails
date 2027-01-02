@@ -102,6 +102,7 @@ async function film(ui: Lang, name: string, port: number) {
     for (let i = 0; i < 60; i++) { if (await fetch(`http://localhost:${port}/healthz`).then((r) => r.ok, () => false)) break; await sleep(100) }
     let f!: Film
     const d = await Driver.open(b, port, `${ui}-${name}`, { lang: ui, width: WIDTH, height: HEIGHT, scale: name === 'lesson' ? 1.5 : 1.4, before: async (p) => { f = await Film.start(p, path.join(out, ui, name)) } })
+    await f.page.waitForSelector('.greeting')
     await f.next(0.05, 0.3)
     await f.live(async () => { await sleep(300); await f.page.$eval('main.scroll', (e) => { e.scrollTop = 0 }) })
     await scene.play(f, d, ui)

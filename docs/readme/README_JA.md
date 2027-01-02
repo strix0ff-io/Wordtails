@@ -222,7 +222,7 @@ npm run dev:server
 | [Development](../DEVELOPMENT.md) | 構成、スクリプト、言語の追加のしかた |
 | [Decisions](../DECISIONS.md) | なぜこう作ったのか |
 
-9つの言語の中に、あなたの母語はありますか。ロシア語と英語のほかは、まだ母語話者が文章を読んでいません。スミがおかしな言い回しをしていたら、[知らせてください](https://github.com/strix0ff-io/Wordtails/issues)。スミは否定するでしょう。それから、直すでしょう。
+9つの言語の中に、あなたの母語はありますか。ロシア語以外は、まだ母語話者が文章を読んでいません。スミがおかしな言い回しをしていたら、[知らせてください](https://github.com/strix0ff-io/Wordtails/issues)。スミは否定するでしょう。それから、直すでしょう。
 
 ## ライセンス
 
